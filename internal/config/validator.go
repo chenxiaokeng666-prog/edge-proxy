@@ -138,10 +138,10 @@ func ValidateConfig(cfg *FullConfig) error {
 	}
 
 	for _, vhost := range cfg.VirtualHosts {
-		if vhost.Domain == "" {
+		domainKey := NormalizeHost(vhost.Domain)
+		if domainKey == "" {
 			return fmt.Errorf("virtual host domain cannot be empty")
 		}
-		domainKey := strings.ToLower(vhost.Domain)
 		if _, exists := domains[domainKey]; exists {
 			return fmt.Errorf("duplicate virtual host domain: %s", vhost.Domain)
 		}

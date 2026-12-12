@@ -305,7 +305,7 @@ func TestProxyHandlerMatchesHostCaseInsensitively(t *testing.T) {
 	backend := startBackend(t, func(http.ResponseWriter, *http.Request) {})
 	for _, domain := range []string{"app.local", "App.Local"} {
 		rt := newSingleRouteTestRuntime(t, domain, backend.URL, nil)
-		for _, host := range []string{"app.local", "APP.local", "App.Local:8080"} {
+		for _, host := range []string{"app.local", "APP.local", "App.Local:8080", "app.local."} {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.Host = host
 			rec := httptest.NewRecorder()

@@ -135,7 +135,7 @@ func (s *Service) AddVirtualHost(vhost VirtualHost) error {
 
 	return s.update(func(next *FullConfig) error {
 		for _, existing := range next.VirtualHosts {
-			if existing.Domain == vhost.Domain {
+			if NormalizeHost(existing.Domain) == NormalizeHost(vhost.Domain) {
 				return fmt.Errorf("virtual host already exists: %s", vhost.Domain)
 			}
 		}
@@ -156,14 +156,14 @@ func (s *Service) UpdateVirtualHost(domain string, vhost VirtualHost) error {
 
 	return s.update(func(next *FullConfig) error {
 		for i := range next.VirtualHosts {
-			if next.VirtualHosts[i].Domain == domain {
+			if NormalizeHost(next.VirtualHosts[i].Domain) == NormalizeHost(domain) {
 				if vhost.SecurityPolicyID == "" {
 					vhost.SecurityPolicyID = next.VirtualHosts[i].SecurityPolicyID
 				}
 				if vhost.SecurityPolicyID == "" {
 					vhost.SecurityPolicyID = "default"
 				}
-				vhost.Domain = domain
+				vhost.Domain = next.VirtualHosts[i].Domain
 				next.VirtualHosts[i] = vhost
 				return nil
 			}
@@ -179,7 +179,7 @@ func (s *Service) RemoveVirtualHost(domain string) error {
 
 	return s.update(func(next *FullConfig) error {
 		for i, vhost := range next.VirtualHosts {
-			if vhost.Domain == domain {
+			if NormalizeHost(vhost.Domain) == NormalizeHost(domain) {
 				next.VirtualHosts = append(next.VirtualHosts[:i], next.VirtualHosts[i+1:]...)
 				return nil
 			}
@@ -210,7 +210,7 @@ func (s *Service) SetVirtualHostSecurityPolicy(domain string, policyID string) e
 
 	return s.update(func(next *FullConfig) error {
 		for i := range next.VirtualHosts {
-			if next.VirtualHosts[i].Domain == domain {
+			if NormalizeHost(next.VirtualHosts[i].Domain) == NormalizeHost(domain) {
 				next.VirtualHosts[i].SecurityPolicyID = policyID
 				return nil
 			}

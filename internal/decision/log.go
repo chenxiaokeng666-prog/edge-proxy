@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/ktrubilo9/edge-proxy/internal/config"
 	"github.com/ktrubilo9/edge-proxy/internal/lb"
 )
 
@@ -98,7 +99,7 @@ func (l *Log) Recent(filter Filter, limit int) []*Decision {
 	for age := uint64(1); age <= min(newest, Capacity) && len(found) < limit; age++ {
 		d := l.slots[(newest-age)%Capacity].Load()
 		if d == nil ||
-			filter.Host != "" && !strings.EqualFold(filter.Host, d.Host) ||
+			filter.Host != "" && config.NormalizeHost(filter.Host) != config.NormalizeHost(d.Host) ||
 			filter.BackendID != "" && filter.BackendID != d.BackendID {
 			continue
 		}
