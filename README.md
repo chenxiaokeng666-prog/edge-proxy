@@ -141,7 +141,7 @@ Important fields:
 | --- | --- |
 | `server.proxy_port` | Public proxy HTTP port |
 | `server.admin_grpc_port` | Persisted admin gRPC port setting; the listener currently uses `ADMIN_GRPC_ADDR` |
-| `load_balancing.strategy` | Load-balancing strategy: `least-connections` or experimental `adaptive` |
+| `load_balancing.strategy` | Load-balancing strategy: `least-connections` (fewest active connections relative to `weight`) or experimental `adaptive` |
 | `backends` | Upstream backend definitions with stable `id` values |
 | `virtual_hosts` | Host-based routing policies using `backend_ids` |
 | `path_routes` | Optional path-specific backend selection |
@@ -149,6 +149,16 @@ Important fields:
 | `timeouts` | Outbound HTTP transport timeouts. `response_timeout_ms` limits each wait for the backend (for headers, then for each part of the body), not the whole response |
 | `logging` | Log level and asynchronous logging settings |
 | `security.policies` | Reusable security policies referenced by `security_policy_id` |
+
+### Rate limiting
+
+A policy allows each client IP `rate_per_ip` requests per `window_sec`. `burst`
+is how many of them may arrive at once; used requests are earned back evenly over
+the window. For example, 60 requests per 60 seconds with a burst of 10 allows 10
+immediate requests and then one per second.
+
+Policy changes apply to the next request and start clients with a full burst.
+Changes to other parts of the configuration do not reset their limits.
 
 ### Backend health
 

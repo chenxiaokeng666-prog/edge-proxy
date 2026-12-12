@@ -730,6 +730,7 @@ func TestProxyHandlerRetriesIdempotentRequestOnAlternateBackend(t *testing.T) {
 	}
 
 	rt := newTestRuntime(t, fullConfig)
+	preferOtherBackends(rt, healthyBackend.URL)
 
 	req := httptest.NewRequest(http.MethodGet, "http://app.local/", nil)
 	req.Host = "app.local"

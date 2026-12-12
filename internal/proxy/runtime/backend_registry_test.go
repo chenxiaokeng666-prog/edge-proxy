@@ -51,7 +51,7 @@ func TestBackendRegistryReconcilePreservesExistingStatus(t *testing.T) {
 	if snap.ConsecutiveFailures != 3 {
 		t.Fatalf("consecutive failures = %d, want 3", snap.ConsecutiveFailures)
 	}
-	if got := current.GetLastError(); got != "temporary failure" {
+	if got := current.Snapshot().LastError; got != "temporary failure" {
 		t.Fatalf("last error = %q, want %q", got, "temporary failure")
 	}
 }

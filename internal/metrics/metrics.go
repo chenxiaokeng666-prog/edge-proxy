@@ -9,7 +9,6 @@ import (
 
 type Metrics struct {
 	StartTime time.Time
-	stopChan  chan struct{}
 
 	Backends *BackendMetricsManager
 	Security *SecurityMetrics
@@ -18,16 +17,11 @@ type Metrics struct {
 
 	TotalRequests  uint64
 	FailedRequests uint64
-	TotalLatencyMs uint64
-
-	MinuteRequests uint64
-	MinuteErrors   uint64
 }
 
 func NewMetrics() *Metrics {
 	m := &Metrics{
 		StartTime: time.Now(),
-		stopChan:  make(chan struct{}),
 		Backends:  &BackendMetricsManager{},
 		Security:  &SecurityMetrics{},
 		HTTP: &HTTPMetrics{
@@ -50,7 +44,6 @@ func NewMetrics() *Metrics {
 // that produced its final result.
 func (m *Metrics) RecordRequestEnd(url string, latencyMs float64, isError bool, code int32) {
 	m.recordRequest(isError)
-	atomic.AddUint64(&m.TotalLatencyMs, uint64(latencyMs))
 	m.RecordBackendResult(url, latencyMs, isError, code)
 }
 
@@ -71,10 +64,8 @@ func (m *Metrics) RecordRequestCanceled(url string) {
 
 func (m *Metrics) recordRequest(isError bool) {
 	atomic.AddUint64(&m.TotalRequests, 1)
-	atomic.AddUint64(&m.MinuteRequests, 1)
 	if isError {
 		atomic.AddUint64(&m.FailedRequests, 1)
-		atomic.AddUint64(&m.MinuteErrors, 1)
 	}
 }
 
@@ -85,14 +76,10 @@ func (m *Metrics) RecordBackendResult(url string, latencyMs float64, isError boo
 		atomic.AddUint64(&bm.Requests, 1)
 		if isError {
 			atomic.AddUint64(&bm.Failures, 1)
-			atomic.StoreInt64(&bm.LastFailureTime, time.Now().UnixNano())
-
 			if code >= 500 {
-				atomic.StoreUint32(&bm.ConsecutiveSuccess, 0)
 				atomic.AddUint32(&bm.ConsecutiveFailures, 1)
 			}
 		} else {
-			atomic.AddUint32(&bm.ConsecutiveSuccess, 1)
 			atomic.StoreUint32(&bm.ConsecutiveFailures, 0)
 		}
 
@@ -162,92 +149,6 @@ func updateEWMA(p *uint64, newVal float64, alpha float64) {
 			return
 		}
 	}
-}
-
-func (m *Metrics) GetRequestsPerBackend() map[string]int32 {
-	result := make(map[string]int32)
-	m.Backends.Range(func(url string, bm *BackendMetrics) bool {
-		result[url] = int32(atomic.LoadUint64(&bm.Requests))
-		return true
-	})
-	return result
-}
-
-func (m *Metrics) GetFailedRequestsPerBackend() map[string]int32 {
-	result := make(map[string]int32)
-	m.Backends.Range(func(url string, bm *BackendMetrics) bool {
-		result[url] = int32(atomic.LoadUint64(&bm.Failures))
-		return true
-	})
-	return result
-}
-
-func (m *Metrics) GetActiveConnectionsPerBackend() map[string]int32 {
-	result := make(map[string]int32)
-	m.Backends.Range(func(url string, bm *BackendMetrics) bool {
-		result[url] = int32(atomic.LoadUint64(&bm.ActiveConnections))
-		return true
-	})
-	return result
-}
-
-func (m *Metrics) GetTimeoutsPerBackend() map[string]int32 {
-	result := make(map[string]int32)
-	m.Backends.Range(func(url string, bm *BackendMetrics) bool {
-		result[url] = int32(atomic.LoadUint64(&bm.Timeouts))
-		return true
-	})
-	return result
-}
-
-func (m *Metrics) GetHealthChecksPerBackend() map[string]int32 {
-	result := make(map[string]int32)
-	m.Backends.Range(func(url string, bm *BackendMetrics) bool {
-		result[url] = int32(atomic.LoadUint64(&bm.HealthChecks))
-		return true
-	})
-	return result
-}
-
-func (m *Metrics) GetFailedHealthChecksPerBackend() map[string]int32 {
-	result := make(map[string]int32)
-	m.Backends.Range(func(url string, bm *BackendMetrics) bool {
-		result[url] = int32(atomic.LoadUint64(&bm.FailedHealthChecks))
-		return true
-	})
-	return result
-}
-
-func (m *Metrics) GetAvgLatencyPerBackends() map[string]float64 {
-	result := make(map[string]float64)
-	m.Backends.Range(func(url string, bm *BackendMetrics) bool {
-		bits := atomic.LoadUint64(&bm.LatencyEWMABits)
-		result[url] = math.Float64frombits(bits)
-		return true
-	})
-	return result
-}
-
-func (m *Metrics) GetStatusCodes() map[int]uint64 {
-	m.HTTP.StatusCodes.mu.RLock()
-	defer m.HTTP.StatusCodes.mu.RUnlock()
-
-	result := make(map[int]uint64)
-	for k, v := range m.HTTP.StatusCodes.items {
-		result[int(k)] = uint64(v)
-	}
-	return result
-}
-
-func (m *Metrics) GetMethodsCount() map[string]uint64 {
-	m.HTTP.MethodsCount.mu.RLock()
-	defer m.HTTP.MethodsCount.mu.RUnlock()
-
-	result := make(map[string]uint64)
-	for k, v := range m.HTTP.MethodsCount.items {
-		result[k] = uint64(v)
-	}
-	return result
 }
 
 func (m *Metrics) GetUptime() uint64 {

@@ -13,14 +13,6 @@ import (
 	"github.com/ktrubilo9/edge-proxy/internal/config"
 )
 
-type Prober interface {
-	Probe(
-		ctx context.Context,
-		backend *config.BackendConfig,
-		cfg config.HealthProbeConfig,
-	) ProbeResult
-}
-
 type HTTPProber struct {
 	client *http.Client
 }

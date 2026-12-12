@@ -31,11 +31,9 @@ type Runtime struct {
 	Metrics  *metrics.Metrics
 	statuses *BackendRegistry
 
-	state     atomic.Pointer[RuntimeState]
-	StartTime time.Time
+	state atomic.Pointer[RuntimeState]
 
 	callbackMu                   sync.RWMutex
-	onRateLimitUpdate            func(domain string, cfg config.RateLimitingConfig)
 	onBackendHealthCheckRequired func(backend config.BackendConfig)
 }
 
@@ -87,12 +85,6 @@ func (s *BackendStatus) IsActive() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.healthState == HealthHealthy
-}
-
-func (s *BackendStatus) GetLastError() string {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.lastError
 }
 
 func (s *BackendStatus) ApplyProbeResult(
@@ -186,10 +178,9 @@ func NewRuntime(configPath string) (*Runtime, error) {
 	runtimeMetrics := metrics.NewMetrics()
 
 	rt := &Runtime{
-		Config:    cfgService,
-		Metrics:   runtimeMetrics,
-		statuses:  NewBackendRegistry(),
-		StartTime: time.Now(),
+		Config:   cfgService,
+		Metrics:  runtimeMetrics,
+		statuses: NewBackendRegistry(),
 	}
 
 	for _, b := range snapshot.Raw.Backends {
@@ -393,16 +384,20 @@ func (rt *Runtime) deregisterRemovedBackendMetrics(previous, next *RuntimeState)
 		return
 	}
 
-	var nextBackends map[string]*config.BackendConfig
+	// Metrics are keyed by URL, so a backend that keeps its ID but moves to
+	// another URL leaves metrics behind too.
+	nextURLs := make(map[string]struct{})
 	if next != nil && next.Snapshot != nil {
-		nextBackends = next.Snapshot.BackendsById
+		for _, backend := range next.Snapshot.BackendsById {
+			nextURLs[backend.URL] = struct{}{}
+		}
 	}
 
 	for _, backend := range previous.Snapshot.Raw.Backends {
 		if backend == nil {
 			continue
 		}
-		if nextBackends == nil || nextBackends[backend.Id] == nil {
+		if _, inUse := nextURLs[backend.URL]; !inUse {
 			rt.Metrics.Backends.Deregister(backend.URL)
 		}
 	}
@@ -539,33 +534,10 @@ func (rt *Runtime) RemoveVirtualHost(domain string) error {
 	})
 }
 
-func (rt *Runtime) GetSecurityConfigHost(host string) view.SecurityConfigResponse {
-	snapshot := rt.State().Snapshot
-	vhost := snapshot.VirtualHostForHost(host)
-	if vhost == nil {
-		return view.SecurityConfigResponse{}
-	}
-
-	policy := snapshot.PoliciesById[vhost.SecurityPolicyID]
-	if policy == nil {
-		return view.SecurityConfigResponse{}
-	}
-
-	return view.SecurityConfigResponse{
-		RateLimiting: policy.RateLimiting,
-	}
-}
-
 func (rt *Runtime) UpdateVirtualHost(domain string, vhost config.VirtualHost) error {
 	return rt.applyUpdate(func() error {
 		return rt.Config.UpdateVirtualHost(domain, vhost)
 	})
-}
-
-func (rt *Runtime) SetOnRateLimitUpdate(cb func(domain string, cfg config.RateLimitingConfig)) {
-	rt.callbackMu.Lock()
-	defer rt.callbackMu.Unlock()
-	rt.onRateLimitUpdate = cb
 }
 
 func (rt *Runtime) SetOnBackendHealthCheckRequired(cb func(backend config.BackendConfig)) {
@@ -585,42 +557,15 @@ func (rt *Runtime) triggerBackendHealthCheck(backend config.BackendConfig) {
 }
 
 func (rt *Runtime) SetVirtualHostSecurityPolicy(domain string, policyID string) error {
-	if err := rt.applyUpdate(func() error {
+	return rt.applyUpdate(func() error {
 		return rt.Config.SetVirtualHostSecurityPolicy(domain, policyID)
-	}); err != nil {
-		return err
-	}
-
-	security := rt.GetSecurityConfigHost(domain)
-	rt.callbackMu.RLock()
-	callback := rt.onRateLimitUpdate
-	rt.callbackMu.RUnlock()
-	if callback != nil {
-		callback(domain, security.RateLimiting)
-	}
-
-	return nil
+	})
 }
 
 func (rt *Runtime) UpsertPolicy(policy config.SecurityPolicy) error {
-	if err := rt.applyUpdate(func() error {
+	return rt.applyUpdate(func() error {
 		return rt.Config.UpsertPolicy(policy)
-	}); err != nil {
-		return err
-	}
-
-	rt.callbackMu.RLock()
-	callback := rt.onRateLimitUpdate
-	rt.callbackMu.RUnlock()
-	if callback != nil {
-		for _, vhost := range rt.State().Snapshot.Raw.VirtualHosts {
-			if vhost.SecurityPolicyID == policy.Id {
-				callback(vhost.Domain, policy.RateLimiting)
-			}
-		}
-	}
-
-	return nil
+	})
 }
 
 func (rt *Runtime) GetPolicies() []view.SecurityPolicyResponse {
@@ -670,10 +615,6 @@ func (rt *Runtime) GetVirtualHost(host string) *view.VirtualHostResponse {
 		PathRoutes:       append([]config.PathRoute(nil), vhost.PathRoutes...),
 		SecurityPolicyID: vhost.SecurityPolicyID,
 	}
-}
-
-func (rt *Runtime) SnapshotView() *config.Snapshot {
-	return rt.State().Snapshot
 }
 
 func (rt *Runtime) GetBackend(id string) *config.BackendConfig {

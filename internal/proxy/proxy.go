@@ -77,14 +77,6 @@ func NewProxy(configPath string) *Proxy {
 	proxy.proxyCollector = metrics.NewProxyResourceCollector(proxy.Runtime.Metrics, 5*time.Second)
 	proxy.backendCollector = metrics.NewBackendResourceCollector(proxy.Runtime.Metrics, 5*time.Second, time.Second)
 
-	proxy.Runtime.SetOnRateLimitUpdate(func(domain string, cfg config.RateLimitingConfig) {
-		proxy.ratelimitMiddleware.UpdateRateLimiter(
-			domain,
-			int(cfg.RatePerIP),
-			int(cfg.Burst),
-			int(cfg.WindowSec),
-		)
-	})
 	proxy.Runtime.SetOnBackendHealthCheckRequired(func(backend config.BackendConfig) {
 		go proxy.HealthManager.CheckBackend(backend.Id)
 	})

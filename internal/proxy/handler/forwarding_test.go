@@ -59,6 +59,12 @@ func mustProxyGet(t *testing.T, proxy *httptest.Server, path string) *http.Respo
 	return resp
 }
 
+// preferOtherBackends makes a backend look busy so that least-connections tries
+// the others first.
+func preferOtherBackends(rt *runtime.Runtime, url string) {
+	rt.Metrics.IncrementActiveConnections(url)
+}
+
 func eventually(t *testing.T, what string, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
@@ -366,6 +372,7 @@ func TestProxyHandlerRetry(t *testing.T) {
 				&config.BackendConfig{Id: "alive", URL: backend.URL, Weight: 1, Enabled: true},
 			)
 			rt := newTestRuntime(t, cfg)
+			preferOtherBackends(rt, backend.URL)
 
 			var body io.Reader
 			if tt.body != "" {
@@ -396,15 +403,17 @@ func TestProxyHandlerRetryChargesWastedTimeToFailedBackend(t *testing.T) {
 		&config.BackendConfig{Id: "stuck", URL: stuck.URL, Weight: 1, Enabled: true},
 		&config.BackendConfig{Id: "fast", URL: fast.URL, Weight: 1, Enabled: true},
 	))
+	preferOtherBackends(rt, fast.URL)
 	proxy := startProxy(t, rt)
 
 	if resp := mustProxyGet(t, proxy, "/"); resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
 	}
 	eventually(t, "request to finish", func() bool { return rt.Metrics.GetTotalRequests() == 1 })
-	latency := rt.Metrics.GetAvgLatencyPerBackends()
-	if latency[stuck.URL] < 900 || latency[fast.URL] > 500 {
-		t.Fatalf("latency: stuck = %.0fms, fast = %.0fms; want the timeout charged to stuck", latency[stuck.URL], latency[fast.URL])
+	stuckMs := rt.Metrics.ToBackendMetricsResponse(stuck.URL).LatencyEWMA
+	fastMs := rt.Metrics.ToBackendMetricsResponse(fast.URL).LatencyEWMA
+	if stuckMs < 900 || fastMs > 500 {
+		t.Fatalf("latency: stuck = %.0fms, fast = %.0fms; want the timeout charged to stuck", stuckMs, fastMs)
 	}
 }
 

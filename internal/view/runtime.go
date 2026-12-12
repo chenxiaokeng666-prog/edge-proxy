@@ -21,8 +21,6 @@ type LoadBalancerConfigResponse struct {
 	Strategy string `json:"strategy"`
 }
 
-type LoggingConfigResponse = config.LoggingConfig
-
 type VirtualHostResponse struct {
 	Domain           string             `json:"domain"`
 	BackendIDs       []string           `json:"backend_ids"`
@@ -40,7 +38,3 @@ type VirtualHostSecurityResponse struct {
 	SecurityPolicyID string                 `json:"security_policy_id"`
 	Policy           SecurityPolicyResponse `json:"policy"`
 }
-
-type HealthCheckResponse = config.HealthCheckConfig
-
-type TimeoutsResponse = config.TimeoutsConfig

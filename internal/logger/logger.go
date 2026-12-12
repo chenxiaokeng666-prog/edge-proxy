@@ -78,11 +78,6 @@ func Init(config *config.LoggingConfig) error {
 	return initErr
 }
 
-func (l *AsyncLogger) UpdateConfig(cfg *config.LoggingConfig) {
-	l.configPtr.Store(cfg)
-	l.level.Store(int32(parseLevel(cfg.Level)))
-}
-
 func parseLevel(level string) LogLevel {
 	switch strings.ToLower(level) {
 	case "debug":
@@ -173,34 +168,39 @@ func (l *AsyncLogger) process() {
 	for {
 		select {
 		case entry := <-l.entryChan:
-			formatted := l.formatEntry(entry)
-			if _, err := writer.WriteString(formatted); err != nil {
-				l.reportWriterError("write log entry", err)
-				continue
-			}
-			if err := writer.WriteByte('\n'); err != nil {
-				l.reportWriterError("write log entry separator", err)
-				continue
-			}
-
-			if writer.Buffered() > 4096 {
-				l.flush(writer, "flush full buffer")
-			}
+			l.writeBuffered(writer, entry)
 		case <-ticker.C:
 			l.flush(writer, "periodic flush")
-			cfg := l.configPtr.Load()
-			if cfg.Enabled {
-				if dropped := atomic.SwapUint64(&l.dropped, 0); dropped > 0 {
-					if _, err := fmt.Fprintf(writer, "%s [WARN] %d log entries dropped (buffer full)\n", time.Now().Format(time.RFC3339Nano), dropped); err != nil {
-						l.reportWriterError("write dropped-entry warning", err)
-					}
-				}
-			} else {
-				atomic.SwapUint64(&l.dropped, 0)
-			}
+			l.reportDropped(writer)
 		case <-l.done:
+			// Write what was queued before shutdown. The count is fixed up front
+			// so that a goroutine which keeps logging cannot prevent the exit.
+			for range len(l.entryChan) {
+				l.writeBuffered(writer, <-l.entryChan)
+			}
+			l.reportDropped(writer)
 			return
 		}
+	}
+}
+
+func (l *AsyncLogger) writeBuffered(writer *bufio.Writer, entry LogEntry) {
+	if _, err := writer.WriteString(l.formatEntry(entry) + "\n"); err != nil {
+		l.reportWriterError("write log entry", err)
+		return
+	}
+	if writer.Buffered() > 4096 {
+		l.flush(writer, "flush full buffer")
+	}
+}
+
+func (l *AsyncLogger) reportDropped(writer *bufio.Writer) {
+	dropped := atomic.SwapUint64(&l.dropped, 0)
+	if dropped == 0 || !l.configPtr.Load().Enabled {
+		return
+	}
+	if _, err := fmt.Fprintf(writer, "%s [WARN] %d log entries dropped (buffer full)\n", time.Now().Format(time.RFC3339Nano), dropped); err != nil {
+		l.reportWriterError("write dropped-entry warning", err)
 	}
 }
 
@@ -296,40 +296,6 @@ func Error(msg string, fields map[string]interface{}) {
 	if instance != nil {
 		instance.logInternal(LevelError, msg, fields)
 	}
-}
-
-func UpdateConfig(cfg *config.LoggingConfig) {
-	if instance != nil {
-		instance.UpdateConfig(cfg)
-	}
-}
-
-func BackendHealth(backend string, healthy bool, err string) {
-	if instance == nil {
-		return
-	}
-	cfg := instance.configPtr.Load()
-	if cfg == nil || !cfg.Enabled {
-		return
-	}
-
-	status := "healthy"
-	level := LevelInfo
-	if !healthy {
-		status = "unhealthy"
-		level = LevelError
-	}
-
-	fields := map[string]interface{}{
-		"backend": backend,
-		"status":  status,
-	}
-
-	if err != "" {
-		fields["error"] = err
-	}
-
-	instance.logInternal(level, "Health check", fields)
 }
 
 func Stop() {

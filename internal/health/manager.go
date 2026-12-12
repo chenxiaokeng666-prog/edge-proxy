@@ -11,10 +11,7 @@ import (
 	"time"
 )
 
-var (
-	ErrHealthManagerNotRunning = errors.New("health manager is not running")
-	ErrHealthManagerRunning    = errors.New("health manager is already running")
-)
+var ErrHealthManagerRunning = errors.New("health manager is already running")
 
 type HealthManager struct {
 	runtime HealthRuntime
@@ -22,13 +19,9 @@ type HealthManager struct {
 
 	mu sync.RWMutex
 
-	cfg       config.HealthCheckConfig
-	scheduler *Scheduler
-	workers   WorkerPool
-	prober    *HTTPProber
-
-	ctx    context.Context
-	cancel context.CancelFunc
+	workers WorkerPool
+	prober  *HTTPProber
+	cancel  context.CancelFunc
 
 	started bool
 }
@@ -48,7 +41,6 @@ func (hm *HealthManager) Start() error {
 	}
 
 	cfg := hm.runtime.GetHealthConfig()
-	hm.cfg = cfg
 	hm.started = true
 	if !cfg.Enabled {
 		hm.mu.Unlock()
@@ -58,9 +50,7 @@ func (hm *HealthManager) Start() error {
 
 	ctx, cancel, scheduler, workers, prober := hm.buildComponents(cfg)
 	workers.Start()
-	hm.ctx = ctx
 	hm.cancel = cancel
-	hm.scheduler = scheduler
 	hm.prober = prober
 	hm.workers = workers
 	hm.mu.Unlock()
@@ -92,8 +82,6 @@ func (hm *HealthManager) Stop() {
 
 	hm.started = false
 	hm.cancel = nil
-	hm.ctx = nil
-	hm.scheduler = nil
 	hm.workers = nil
 	hm.prober = nil
 
@@ -208,65 +196,6 @@ func (hm *HealthManager) processJob(
 			"last_err": snap.LastError,
 		})
 	}
-}
-
-func (hm *HealthManager) Reconcile(cfg config.HealthCheckConfig) error {
-	hm.mu.Lock()
-
-	if !hm.started {
-		hm.mu.Unlock()
-		return ErrHealthManagerNotRunning
-	}
-
-	oldCancel := hm.cancel
-	oldWorkers := hm.workers
-	oldProber := hm.prober
-
-	var (
-		ctx       context.Context
-		cancel    context.CancelFunc
-		scheduler *Scheduler
-		workers   WorkerPool
-		prober    *HTTPProber
-	)
-
-	if cfg.Enabled {
-		ctx, cancel, scheduler, workers, prober = hm.buildComponents(cfg)
-		workers.Start()
-	}
-
-	hm.cfg = cfg
-	hm.ctx = ctx
-	hm.cancel = cancel
-	hm.scheduler = scheduler
-	hm.workers = workers
-	hm.prober = prober
-
-	hm.mu.Unlock()
-
-	if oldCancel != nil {
-		oldCancel()
-	}
-
-	if oldWorkers != nil {
-		oldWorkers.Stop()
-	}
-	if oldProber != nil {
-		oldProber.CloseIdleConnections()
-	}
-
-	if !cfg.Enabled {
-		logger.Info("Health manager disabled", nil)
-		return nil
-	}
-
-	logger.Info("Health manager reconfigured", map[string]interface{}{
-		"interval_ms": cfg.Schedule.IntervalMs,
-	})
-
-	go hm.runLoop(ctx, scheduler, workers, cfg)
-
-	return nil
 }
 
 func (hm *HealthManager) buildComponents(cfg config.HealthCheckConfig) (

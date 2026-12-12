@@ -3,32 +3,50 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/ktrubilo9/edge-proxy/internal/proxy"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/ktrubilo9/edge-proxy/internal/proxy"
 )
 
-func main() {
-	configPath := os.Getenv("CONFIG_PATH")
-	proxy := proxy.NewProxy(configPath)
+const shutdownTimeout = 10 * time.Second
 
+type server interface {
+	Start() error
+	Stop(ctx context.Context) error
+}
+
+func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if err := run(ctx, proxy.NewProxy(os.Getenv("CONFIG_PATH"))); err != nil {
+		log.Fatal("Proxy error: ", err)
+	}
+}
+
+// run serves until ctx is canceled. Start returns as soon as a shutdown begins,
+// so run also waits for Stop: exiting earlier would cut off requests in progress
+// and lose queued log entries.
+func run(ctx context.Context, srv server) error {
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
 		log.Println("Shutting down proxy...")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
-		if err := proxy.Stop(shutdownCtx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := srv.Stop(shutdownCtx); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("Shutdown error: %v", err)
 		}
 	}()
 
-	if err := proxy.Start(); err != nil {
-		log.Fatal("Proxy error: ", err)
+	if err := srv.Start(); err != nil {
+		return err
 	}
+	<-stopped
+	return nil
 }

@@ -36,14 +36,14 @@ services:
   backend-a:
     build:
       context: .
-      dockerfile: deploy/docker/mock-server1.dockerfile
+      dockerfile: deploy/docker/mock-backend.dockerfile
     networks:
       - proxy-net
 
   backend-b:
     build:
       context: .
-      dockerfile: deploy/docker/mock-server2.dockerfile
+      dockerfile: deploy/docker/mock-backend.dockerfile
     networks:
       - proxy-net
 

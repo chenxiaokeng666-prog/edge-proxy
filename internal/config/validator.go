@@ -15,17 +15,7 @@ const (
 	maxHealthTimeoutMs = 60000
 )
 
-type Validator interface {
-	Validate(cfg *FullConfig) error
-}
-
-type DefaultValidator struct{}
-
 func ValidateConfig(cfg *FullConfig) error {
-	return DefaultValidator{}.Validate(cfg)
-}
-
-func (v DefaultValidator) Validate(cfg *FullConfig) error {
 	if cfg == nil {
 		return fmt.Errorf("config cannot be nil")
 	}

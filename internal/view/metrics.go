@@ -2,14 +2,6 @@ package view
 
 import "time"
 
-type ServerStatusResponse struct {
-	Running           bool   `json:"running"`
-	Uptime            uint64 `json:"uptime_seconds"`
-	ActiveConnections int32  `json:"active_connections"`
-	TotalBackends     int32  `json:"total_backends"`
-	HealthyBackends   int32  `json:"healthy_backends"`
-}
-
 type SystemMetricsResponse struct {
 	Timestamp     time.Time `json:"timestamp"`
 	Goroutines    uint64    `json:"goroutines"`
@@ -29,7 +21,6 @@ type BackendMetricsResponse struct {
 	ErrorRateEWMA      float64 `json:"error_rate_ewma"`
 	CpuPercent         float64 `json:"cpu_percent"`
 	MemoryPercent      float64 `json:"memory_percent"`
-	Goroutines         uint32  `json:"goroutines"`
 }
 
 type BackendsMetricsResponse struct {

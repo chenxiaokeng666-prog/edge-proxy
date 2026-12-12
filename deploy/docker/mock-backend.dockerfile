@@ -6,12 +6,12 @@ RUN go mod download
 
 COPY . .
 
-RUN go build -o mock-backend2 ./cmd/mock-backend
+RUN go build -o mock-backend ./cmd/mock-backend
 
 FROM alpine:3.20
 WORKDIR /app
 
-COPY --from=build /app/mock-backend2 .
+COPY --from=build /app/mock-backend .
 
 EXPOSE 3000
-CMD ["./mock-backend2"]
+CMD ["./mock-backend"]
