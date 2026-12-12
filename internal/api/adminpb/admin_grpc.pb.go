@@ -35,6 +35,7 @@ const (
 	ProxyAdmin_SetServerConfig_FullMethodName              = "/admin.ProxyAdmin/SetServerConfig"
 	ProxyAdmin_GetLoadBalancer_FullMethodName              = "/admin.ProxyAdmin/GetLoadBalancer"
 	ProxyAdmin_SetLoadBalancer_FullMethodName              = "/admin.ProxyAdmin/SetLoadBalancer"
+	ProxyAdmin_GetDecisions_FullMethodName                 = "/admin.ProxyAdmin/GetDecisions"
 	ProxyAdmin_GetPolicies_FullMethodName                  = "/admin.ProxyAdmin/GetPolicies"
 	ProxyAdmin_UpsertPolicy_FullMethodName                 = "/admin.ProxyAdmin/UpsertPolicy"
 	ProxyAdmin_GetMetrics_FullMethodName                   = "/admin.ProxyAdmin/GetMetrics"
@@ -64,6 +65,7 @@ type ProxyAdminClient interface {
 	// load balancer
 	GetLoadBalancer(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*LoadBalancerConfig, error)
 	SetLoadBalancer(ctx context.Context, in *LoadBalancerConfig, opts ...grpc.CallOption) (*BasicResponse, error)
+	GetDecisions(ctx context.Context, in *GetDecisionsRequest, opts ...grpc.CallOption) (*GetDecisionsResponse, error)
 	// security
 	GetPolicies(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*GetPoliciesResponse, error)
 	UpsertPolicy(ctx context.Context, in *UpsertPolicyRequest, opts ...grpc.CallOption) (*BasicResponse, error)
@@ -239,6 +241,16 @@ func (c *proxyAdminClient) SetLoadBalancer(ctx context.Context, in *LoadBalancer
 	return out, nil
 }
 
+func (c *proxyAdminClient) GetDecisions(ctx context.Context, in *GetDecisionsRequest, opts ...grpc.CallOption) (*GetDecisionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDecisionsResponse)
+	err := c.cc.Invoke(ctx, ProxyAdmin_GetDecisions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *proxyAdminClient) GetPolicies(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*GetPoliciesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetPoliciesResponse)
@@ -293,6 +305,7 @@ type ProxyAdminServer interface {
 	// load balancer
 	GetLoadBalancer(context.Context, *Empty) (*LoadBalancerConfig, error)
 	SetLoadBalancer(context.Context, *LoadBalancerConfig) (*BasicResponse, error)
+	GetDecisions(context.Context, *GetDecisionsRequest) (*GetDecisionsResponse, error)
 	// security
 	GetPolicies(context.Context, *Empty) (*GetPoliciesResponse, error)
 	UpsertPolicy(context.Context, *UpsertPolicyRequest) (*BasicResponse, error)
@@ -355,6 +368,9 @@ func (UnimplementedProxyAdminServer) GetLoadBalancer(context.Context, *Empty) (*
 }
 func (UnimplementedProxyAdminServer) SetLoadBalancer(context.Context, *LoadBalancerConfig) (*BasicResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SetLoadBalancer not implemented")
+}
+func (UnimplementedProxyAdminServer) GetDecisions(context.Context, *GetDecisionsRequest) (*GetDecisionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetDecisions not implemented")
 }
 func (UnimplementedProxyAdminServer) GetPolicies(context.Context, *Empty) (*GetPoliciesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetPolicies not implemented")
@@ -674,6 +690,24 @@ func _ProxyAdmin_SetLoadBalancer_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProxyAdmin_GetDecisions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDecisionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProxyAdminServer).GetDecisions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProxyAdmin_GetDecisions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProxyAdminServer).GetDecisions(ctx, req.(*GetDecisionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ProxyAdmin_GetPolicies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(Empty)
 	if err := dec(in); err != nil {
@@ -798,6 +832,10 @@ var ProxyAdmin_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetLoadBalancer",
 			Handler:    _ProxyAdmin_SetLoadBalancer_Handler,
+		},
+		{
+			MethodName: "GetDecisions",
+			Handler:    _ProxyAdmin_GetDecisions_Handler,
 		},
 		{
 			MethodName: "GetPolicies",

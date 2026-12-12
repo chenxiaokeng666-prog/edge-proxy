@@ -62,6 +62,7 @@ internal/
   admin/            HTTP handlers and gRPC control plane
   api/              Protocol Buffers definition and generated Go code
   config/           Loading, validation, persistence, and snapshots
+  decision/         Recent routing decisions and their reasons
   health/           Backend health checking
   lb/               Load-balancing strategies
   metrics/          Runtime and Prometheus metrics
@@ -213,7 +214,14 @@ GET                  /api/security/policies
 PUT                  /api/security/policies/{id}
 GET|PUT              /api/config/server
 GET|PUT              /api/config/lb
+GET                  /api/decisions
 ```
+
+`GET /api/decisions` shows why the proxy chose a backend for recent requests: the
+readings of every candidate, its chance of being chosen, and which backends were
+left out and why. Filter with `host`, `backend` and `limit`. The last 1000
+decisions are kept in memory. They contain the matched route, never the request
+path or query.
 
 API documentation:
 

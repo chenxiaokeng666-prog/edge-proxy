@@ -53,8 +53,13 @@ func NewAdaptiveLB(m *metrics.Metrics) *AdaptiveLB {
 // Next returns the next backend to use from a list of candidates.
 // It returns an error if no backends are available.
 func (alb *AdaptiveLB) Next(backends []*config.BackendConfig) (*config.BackendConfig, error) {
+	backend, _, err := alb.NextExplained(backends)
+	return backend, err
+}
+
+func (alb *AdaptiveLB) NextExplained(backends []*config.BackendConfig) (*config.BackendConfig, []Candidate, error) {
 	if len(backends) == 0 {
-		return nil, ErrNoAvailableBackend
+		return nil, nil, ErrNoAvailableBackend
 	}
 
 	scored := alb.scoreBackends(backends)
@@ -67,13 +72,21 @@ func (alb *AdaptiveLB) Next(backends []*config.BackendConfig) (*config.BackendCo
 			}
 		}
 		if len(enabled) == 0 {
-			return nil, ErrNoAvailableBackend
+			return nil, nil, ErrNoAvailableBackend
 		}
 		// backends enabled, but no metrics -> fallback random
-		return enabled[rand.IntN(len(enabled))], nil
+		return enabled[rand.IntN(len(enabled))], nil, nil
 	}
 
-	return alb.softmaxPick(scored), nil
+	candidates := make([]Candidate, len(scored))
+	for i, s := range scored {
+		candidates[i] = Candidate{BackendID: s.Backend.Id, Score: s.Score, Signals: s.signals}
+	}
+	picked := alb.softmaxPick(scored)
+	for i, s := range scored {
+		candidates[i].Probability = s.probability
+	}
+	return picked, candidates, nil
 }
 
 func (alb *AdaptiveLB) scoreBackends(backends []*config.BackendConfig) []ScoredBackend {
@@ -89,20 +102,22 @@ func (alb *AdaptiveLB) scoreBackends(backends []*config.BackendConfig) []ScoredB
 			continue
 		}
 
-		score := alb.computeScore(b, bm)
+		score, signals := alb.computeScore(b, bm)
 		scored = append(scored, ScoredBackend{
 			Backend: b,
 			Score:   score,
+			signals: signals,
 		})
 	}
 
 	return scored
 }
 
-func (alb *AdaptiveLB) computeScore(b *config.BackendConfig, bm *metrics.BackendMetrics) float64 {
+func (alb *AdaptiveLB) computeScore(b *config.BackendConfig, bm *metrics.BackendMetrics) (float64, Signals) {
 	latency := alb.loadFloat(&bm.LatencyEWMABits)
 	errorRate := alb.loadFloat(&bm.ErrorRateEWMABits)
-	conns := float64(atomic.LoadUint64(&bm.ActiveConnections))
+	activeConnections := atomic.LoadUint64(&bm.ActiveConnections)
+	conns := float64(activeConnections)
 	failStreak := float64(atomic.LoadUint32(&bm.ConsecutiveFailures))
 
 	base := 1.0 / (1.0 +
@@ -123,7 +138,13 @@ func (alb *AdaptiveLB) computeScore(b *config.BackendConfig, bm *metrics.Backend
 	if score < 0.001 {
 		score = 0.001
 	}
-	return score
+	return score, Signals{
+		ActiveConnections: activeConnections,
+		LatencyMs:         &latency,
+		ErrorRate:         &errorRate,
+		CPUPercent:        &cpuPercent,
+		MemoryPercent:     &memPercent,
+	}
 }
 
 func (alb *AdaptiveLB) loadFloat(p *uint64) float64 {
@@ -149,6 +170,7 @@ func (alb *AdaptiveLB) resourceFactor(percent float64) float64 {
 
 func (alb *AdaptiveLB) softmaxPick(scored []ScoredBackend) *config.BackendConfig {
 	if len(scored) == 1 {
+		scored[0].probability = 1
 		return scored[0].Backend
 	}
 
@@ -165,6 +187,9 @@ func (alb *AdaptiveLB) softmaxPick(scored []ScoredBackend) *config.BackendConfig
 		scored[i].Score = math.Exp((scored[i].Score - best) * 100 / alb.temperature)
 		sum += scored[i].Score
 	}
+	for i := range scored {
+		scored[i].probability = scored[i].Score / sum
+	}
 
 	r := rand.Float64() * sum
 	for _, s := range scored {
@@ -180,4 +205,7 @@ func (alb *AdaptiveLB) softmaxPick(scored []ScoredBackend) *config.BackendConfig
 type ScoredBackend struct {
 	Backend *config.BackendConfig
 	Score   float64
+
+	signals     Signals
+	probability float64
 }

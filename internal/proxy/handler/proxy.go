@@ -9,10 +9,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/ktrubilo9/edge-proxy/internal/config"
+	"github.com/ktrubilo9/edge-proxy/internal/decision"
 	"github.com/ktrubilo9/edge-proxy/internal/lb"
 	"github.com/ktrubilo9/edge-proxy/internal/logger"
 	"github.com/ktrubilo9/edge-proxy/internal/proxy/runtime"
@@ -96,18 +98,38 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 			return
 		}
 
+		routing := decision.Decision{
+			RequestID: requestID,
+			Method:    r.Method,
+			Host:      vhost.Domain,
+			Strategy:  snapshot.Raw.LoadBalancer.Strategy,
+		}
+		if pathRoute != nil {
+			routing.Route = pathRoute.Path
+		}
+
 		var backends []*config.BackendConfig
 		for _, backendID := range targetBackends {
 			b := snapshot.BackendsById[backendID]
-			if b == nil || !b.Enabled {
+			if b == nil {
+				continue
+			}
+			if !b.Enabled {
+				routing.Excluded = append(routing.Excluded, decision.Excluded{BackendID: b.Id, Reason: decision.Disabled})
 				continue
 			}
 			if status, ok := current.BackendStatus(b.Id); ok && status.IsActive() {
 				backends = append(backends, b)
+			} else {
+				routing.Excluded = append(routing.Excluded, decision.Excluded{BackendID: b.Id, Reason: decision.Unhealthy})
 			}
 		}
 
 		if len(backends) == 0 {
+			routing.Time = time.Now()
+			routing.Attempt = 1
+			routing.Outcome = decision.NoBackend
+			state.Decisions.Add(routing)
 			reject(http.StatusServiceUnavailable, "No active backends available")
 			return
 		}
@@ -135,7 +157,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 			}()
 		}
 
-		resp, backend, latency, err := executeProxyRequest(state, current, r, upload, pathRoute, host, requestID, backends)
+		resp, backend, latency, err := executeProxyRequest(state, current, r, upload, pathRoute, host, requestID, backends, routing)
 		if upload != nil {
 			upload.closeUnfinishedUpload(w.Header())
 		}
@@ -261,6 +283,7 @@ func executeProxyRequest(
 	host string,
 	requestID string,
 	backends []*config.BackendConfig,
+	routing decision.Decision,
 ) (*http.Response, *config.BackendConfig, time.Duration, error) {
 	retryable := isRetryableRequest(original)
 	candidates := append([]*config.BackendConfig(nil), backends...)
@@ -269,8 +292,15 @@ func executeProxyRequest(
 	var latency time.Duration
 
 	for attempt := 0; len(candidates) > 0; attempt++ {
-		backend, err := current.LoadBalancer.Next(candidates)
+		attemptStart := time.Now()
+		routing.Time = attemptStart
+		routing.Attempt = attempt + 1
+
+		backend, considered, err := lb.Choose(current.LoadBalancer, candidates)
+		routing.Candidates = considered
 		if err != nil {
+			routing.Outcome = decision.NoBackend
+			state.Decisions.Add(routing)
 			return nil, lastBackend, latency, fmt.Errorf("select backend: %w", err)
 		}
 		if backend == nil {
@@ -280,9 +310,13 @@ func executeProxyRequest(
 		}
 		lastBackend = backend
 
-		attemptStart := time.Now()
 		resp, err := doProxyRequest(state, current, original, upload, pathRoute, host, requestID, backend)
 		latency = time.Since(attemptStart)
+
+		routing.BackendID = backend.Id
+		routing.Latency = latency
+		routing.Outcome, routing.StatusCode = attemptOutcome(resp, err)
+		state.Decisions.Add(routing)
 		if err == nil {
 			return resp, backend, latency, nil
 		}
@@ -298,6 +332,9 @@ func executeProxyRequest(
 		if len(candidates) == 0 {
 			break
 		}
+		// A new slice, because the recorded decision still uses the old one.
+		routing.Excluded = append(slices.Clone(routing.Excluded), decision.Excluded{BackendID: backend.Id, Reason: decision.AlreadyTried})
+		routing.BackendID, routing.StatusCode, routing.Latency = "", 0, 0
 
 		// The final attempt is recorded with the request. Record this one here, or
 		// a successful retry would hide the failure from the load balancer.
@@ -314,6 +351,20 @@ func executeProxyRequest(
 	}
 
 	return nil, lastBackend, latency, lastErr
+}
+
+func attemptOutcome(resp *http.Response, err error) (decision.Outcome, int) {
+	var netErr net.Error
+	switch {
+	case err == nil:
+		return decision.Responded, resp.StatusCode
+	case errors.Is(err, errClientGone):
+		return decision.ClientGone, 0
+	case errors.As(err, &netErr) && netErr.Timeout():
+		return decision.TimedOut, 0
+	default:
+		return decision.Failed, 0
+	}
 }
 
 func durationMs(d time.Duration) float64 {
