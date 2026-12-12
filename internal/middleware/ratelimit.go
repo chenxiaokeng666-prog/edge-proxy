@@ -90,47 +90,6 @@ func (rl *RateLimitMiddleware) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-func (rl *RateLimitMiddleware) CleanupExpiredLimiters(cleanupInterval time.Duration) {
-	ticker := time.NewTicker(cleanupInterval)
-	defer ticker.Stop()
-
-	for range ticker.C {
-		rl.mu.Lock()
-		for host, limiter := range rl.rateLimiters {
-			if !rl.hasVirtualHost(host) {
-				delete(rl.rateLimiters, host)
-				limiter.Stop()
-			}
-		}
-		rl.mu.Unlock()
-	}
-}
-
-func (rl *RateLimitMiddleware) hasVirtualHost(host string) bool {
-	snapshot := rl.state.SnapshotView()
-	for _, vhost := range snapshot.Raw.VirtualHosts {
-		if vhost.Domain == host {
-			return true
-		}
-	}
-	return false
-}
-
-func (rl *RateLimitMiddleware) GetRateLimitStats() map[string]interface{} {
-	rl.mu.RLock()
-	defer rl.mu.RUnlock()
-
-	stats := map[string]interface{}{
-		"total_rate_limiters": len(rl.rateLimiters),
-		"hosts":               make([]string, 0, len(rl.rateLimiters)),
-	}
-	for host := range rl.rateLimiters {
-		stats["hosts"] = append(stats["hosts"].([]string), host)
-	}
-
-	return stats
-}
-
 func (rl *RateLimitMiddleware) UpdateRateLimiter(host string, ratePerIP, burst int, windowSec int) {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()

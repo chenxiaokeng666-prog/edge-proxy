@@ -402,9 +402,10 @@ func TestProxyHandlerRetryChargesWastedTimeToFailedBackend(t *testing.T) {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
 	}
 	eventually(t, "request to finish", func() bool { return rt.Metrics.GetTotalRequests() == 1 })
-	latency := rt.Metrics.GetAvgLatencyPerBackends()
-	if latency[stuck.URL] < 900 || latency[fast.URL] > 500 {
-		t.Fatalf("latency: stuck = %.0fms, fast = %.0fms; want the timeout charged to stuck", latency[stuck.URL], latency[fast.URL])
+	stuckMs := rt.Metrics.ToBackendMetricsResponse(stuck.URL).LatencyEWMA
+	fastMs := rt.Metrics.ToBackendMetricsResponse(fast.URL).LatencyEWMA
+	if stuckMs < 900 || fastMs > 500 {
+		t.Fatalf("latency: stuck = %.0fms, fast = %.0fms; want the timeout charged to stuck", stuckMs, fastMs)
 	}
 }
 

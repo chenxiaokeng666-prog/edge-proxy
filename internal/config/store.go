@@ -5,21 +5,6 @@ import (
 	"os"
 )
 
-type Store interface {
-	Load() (*FullConfig, error)
-	Save(cfg *FullConfig) error
-}
-
-type FileStore struct {
-	path string
-}
-
-func NewFileStore(path string) *FileStore {
-	return &FileStore{
-		path: path,
-	}
-}
-
 func LoadConfig(path string) (*FullConfig, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -50,12 +35,4 @@ func SaveConfig(path string, cfg *FullConfig) error {
 	}
 
 	return os.Rename(tmpPath, path)
-}
-
-func (fs FileStore) Load() (*FullConfig, error) {
-	return LoadConfig(fs.path)
-}
-
-func (fs FileStore) Save(cfg *FullConfig) error {
-	return SaveConfig(fs.path, cfg)
 }

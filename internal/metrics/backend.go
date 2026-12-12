@@ -25,8 +25,6 @@ type BackendMetrics struct {
 	MemoryPercentBits uint64
 
 	ConsecutiveFailures uint32
-	ConsecutiveSuccess  uint32
-	LastFailureTime     int64
 }
 
 type RemoteSystemMetrics struct {

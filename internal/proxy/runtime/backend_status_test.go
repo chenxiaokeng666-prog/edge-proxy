@@ -36,7 +36,7 @@ func TestApplyProbeResultDeactivatesBackendAtUnhealthyThreshold(t *testing.T) {
 	if got := status.Snapshot().ConsecutiveFailures; got != 2 {
 		t.Fatalf("consecutive failures = %d, want 2", got)
 	}
-	if got := status.GetLastError(); got == "" {
+	if got := status.Snapshot().LastError; got == "" {
 		t.Fatal("last error was not recorded")
 	}
 }

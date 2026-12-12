@@ -10,10 +10,9 @@ import (
 )
 
 type ProxyResourceMetrics struct {
-	GoroutineCount  uint64
-	MemoryPercent   float32
-	CPUPercent      float32
-	LastCollectTime time.Time
+	GoroutineCount uint64
+	MemoryPercent  float32
+	CPUPercent     float32
 }
 
 type ProxyResourceCollector struct {
@@ -92,8 +91,8 @@ func (brc *BackendResourceCollector) Stop() {
 
 func (brc *BackendResourceCollector) collectAll() {
 	brc.metrics.Backends.Range(func(url string, bm *BackendMetrics) bool {
-		go func(backendURL string, backendMetrics *BackendMetrics) {
-			remote, err := FetchMetrics(backendURL+"/admin/metrics", brc.timeout)
+		go func() {
+			remote, err := FetchMetrics(url+"/admin/metrics", brc.timeout)
 			if err != nil {
 				return
 			}
@@ -107,7 +106,7 @@ func (brc *BackendResourceCollector) collectAll() {
 				&bm.MemoryPercentBits,
 				remote.MemoryPercent,
 			)
-		}(url, bm)
+		}()
 		return true
 	})
 }

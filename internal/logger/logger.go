@@ -78,11 +78,6 @@ func Init(config *config.LoggingConfig) error {
 	return initErr
 }
 
-func (l *AsyncLogger) UpdateConfig(cfg *config.LoggingConfig) {
-	l.configPtr.Store(cfg)
-	l.level.Store(int32(parseLevel(cfg.Level)))
-}
-
 func parseLevel(level string) LogLevel {
 	switch strings.ToLower(level) {
 	case "debug":
@@ -296,40 +291,6 @@ func Error(msg string, fields map[string]interface{}) {
 	if instance != nil {
 		instance.logInternal(LevelError, msg, fields)
 	}
-}
-
-func UpdateConfig(cfg *config.LoggingConfig) {
-	if instance != nil {
-		instance.UpdateConfig(cfg)
-	}
-}
-
-func BackendHealth(backend string, healthy bool, err string) {
-	if instance == nil {
-		return
-	}
-	cfg := instance.configPtr.Load()
-	if cfg == nil || !cfg.Enabled {
-		return
-	}
-
-	status := "healthy"
-	level := LevelInfo
-	if !healthy {
-		status = "unhealthy"
-		level = LevelError
-	}
-
-	fields := map[string]interface{}{
-		"backend": backend,
-		"status":  status,
-	}
-
-	if err != "" {
-		fields["error"] = err
-	}
-
-	instance.logInternal(level, "Health check", fields)
 }
 
 func Stop() {

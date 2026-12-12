@@ -36,27 +36,10 @@ func NewService(path string) (*Service, error) {
 	}, nil
 }
 
-func (s *Service) Config() (*FullConfig, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return CloneFullConfig(s.current)
-}
-
 func (s *Service) Snapshot() *Snapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.snapshot
-}
-
-func (s *Service) Replace(cfg *FullConfig) error {
-	if cfg == nil {
-		return errors.New("config cannot be nil")
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.applyLocked(cfg)
 }
 
 func (s *Service) GetBackend(id string) *BackendConfig {

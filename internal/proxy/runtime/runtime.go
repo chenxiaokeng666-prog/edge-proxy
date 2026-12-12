@@ -31,8 +31,7 @@ type Runtime struct {
 	Metrics  *metrics.Metrics
 	statuses *BackendRegistry
 
-	state     atomic.Pointer[RuntimeState]
-	StartTime time.Time
+	state atomic.Pointer[RuntimeState]
 
 	callbackMu                   sync.RWMutex
 	onRateLimitUpdate            func(domain string, cfg config.RateLimitingConfig)
@@ -87,12 +86,6 @@ func (s *BackendStatus) IsActive() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.healthState == HealthHealthy
-}
-
-func (s *BackendStatus) GetLastError() string {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.lastError
 }
 
 func (s *BackendStatus) ApplyProbeResult(
@@ -186,10 +179,9 @@ func NewRuntime(configPath string) (*Runtime, error) {
 	runtimeMetrics := metrics.NewMetrics()
 
 	rt := &Runtime{
-		Config:    cfgService,
-		Metrics:   runtimeMetrics,
-		statuses:  NewBackendRegistry(),
-		StartTime: time.Now(),
+		Config:   cfgService,
+		Metrics:  runtimeMetrics,
+		statuses: NewBackendRegistry(),
 	}
 
 	for _, b := range snapshot.Raw.Backends {

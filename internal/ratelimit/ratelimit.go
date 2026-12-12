@@ -110,14 +110,3 @@ func (rl *RateLimiter) Allow(ip string) bool {
 	}
 	return false
 }
-
-func (rl *RateLimiter) SetLimit(ip string, rate, capacity float64) {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-	rl.limits[ip] = &TokenBucket{
-		tokens:    capacity,
-		capacity:  capacity,
-		rate:      rate,
-		lastCheck: time.Now(),
-	}
-}
