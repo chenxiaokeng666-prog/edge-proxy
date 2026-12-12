@@ -150,6 +150,16 @@ Important fields:
 | `logging` | Log level and asynchronous logging settings |
 | `security.policies` | Reusable security policies referenced by `security_policy_id` |
 
+### Rate limiting
+
+A policy allows each client IP `rate_per_ip` requests per `window_sec`. `burst`
+is how many of them may arrive at once; used requests are earned back evenly over
+the window. For example, 60 requests per 60 seconds with a burst of 10 allows 10
+immediate requests and then one per second.
+
+Policy changes apply to the next request and start clients with a full burst.
+Changes to other parts of the configuration do not reset their limits.
+
 ### Backend health
 
 When active health checking is enabled, every configured backend is checked

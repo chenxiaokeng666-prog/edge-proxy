@@ -181,25 +181,6 @@ func TestApplyUpdateSerializesConcurrentBackendChanges(t *testing.T) {
 	}
 }
 
-func TestPolicyUpdateDoesNotRequireCallback(t *testing.T) {
-	rt := newRuntimeUpdateTestInstance(t)
-	rate := config.RateLimitingConfig{
-		Enabled:   true,
-		RatePerIP: 10,
-		Burst:     20,
-		WindowSec: 60,
-	}
-
-	if err := rt.UpsertPolicy(config.SecurityPolicy{Id: "default", RateLimiting: rate}); err != nil {
-		t.Fatalf("update policy without callback: %v", err)
-	}
-
-	got := rt.GetVirtualHostSecurity("app.local")
-	if got == nil || got.Policy.RateLimiting != rate {
-		t.Fatal("published runtime state does not contain the rate limit update")
-	}
-}
-
 func newRuntimeUpdateTestInstance(t *testing.T) *Runtime {
 	t.Helper()
 

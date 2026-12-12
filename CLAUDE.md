@@ -57,10 +57,10 @@ This split is the core design, and it spans `internal/config` and `internal/prox
 Consequences:
 
 - All config writes must go through `Runtime` methods, not `Runtime.Config` directly, or the change is persisted but never published.
-- Published snapshots are immutable. Never mutate what `State()` or `SnapshotView()` returns.
+- Published snapshots are immutable. Never mutate what `State()` returns.
 - Request code calls `State()` once and passes that `RuntimeState` along, so one request never mixes two configurations.
 - The HTTP client and load balancer are reused unless timeouts or strategy changed. A new setting that affects either must be added to the comparison in `buildRuntimeState`.
-- Components with their own derived state are notified by callbacks wired in `proxy.NewProxy`: rate limiters are cached per host, and an added, re-enabled or re-addressed backend triggers an immediate probe.
+- Components with their own derived state are either notified or check for changes themselves: an added, re-enabled or re-addressed backend triggers an immediate probe through a callback wired in `proxy.NewProxy`, while the rate limiter compares the current policy with the one its cached limiter was built from on every request.
 - `HealthManager` captures `health_check` settings at `Start`; they do not change at runtime.
 
 Backends are keyed by ID in config and health state, but by **URL** in `internal/metrics`. CPU and memory usage are on a 0-100 scale everywhere.

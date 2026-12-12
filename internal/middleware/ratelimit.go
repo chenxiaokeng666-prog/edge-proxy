@@ -1,21 +1,29 @@
 package middleware
 
 import (
-	"github.com/ktrubilo9/edge-proxy/internal/logger"
-	"github.com/ktrubilo9/edge-proxy/internal/proxy/runtime"
-	"github.com/ktrubilo9/edge-proxy/internal/ratelimit"
 	"net/http"
-
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/ktrubilo9/edge-proxy/internal/config"
+	"github.com/ktrubilo9/edge-proxy/internal/proxy/runtime"
+	"github.com/ktrubilo9/edge-proxy/internal/ratelimit"
 )
 
 type RateLimitMiddleware struct {
-	state        *runtime.Runtime
-	rateLimiters map[string]*ratelimit.RateLimiter
-	clientIPs    *ClientIPResolver
-	mu           sync.RWMutex
+	state     *runtime.Runtime
+	clientIPs *ClientIPResolver
+
+	mu       sync.RWMutex
+	limiters map[string]domainLimiter
+}
+
+// domainLimiter remembers the settings its limiter was built from, so that a
+// changed policy is noticed however the change was made.
+type domainLimiter struct {
+	settings config.RateLimitingConfig
+	limiter  *ratelimit.RateLimiter
 }
 
 func NewRateLimitMiddleware(state *runtime.Runtime, clientIPs *ClientIPResolver) *RateLimitMiddleware {
@@ -23,63 +31,72 @@ func NewRateLimitMiddleware(state *runtime.Runtime, clientIPs *ClientIPResolver)
 		clientIPs, _ = NewClientIPResolver("")
 	}
 	return &RateLimitMiddleware{
-		state:        state,
-		rateLimiters: make(map[string]*ratelimit.RateLimiter),
-		clientIPs:    clientIPs,
+		state:     state,
+		clientIPs: clientIPs,
+		limiters:  make(map[string]domainLimiter),
 	}
 }
 
-func (rl *RateLimitMiddleware) getRateLimiter(host string) *ratelimit.RateLimiter {
+func (rl *RateLimitMiddleware) limiterFor(snapshot *config.Snapshot, domain string, settings config.RateLimitingConfig) *ratelimit.RateLimiter {
 	rl.mu.RLock()
-	limiter, exists := rl.rateLimiters[host]
+	current, exists := rl.limiters[domain]
 	rl.mu.RUnlock()
-
-	if exists {
-		return limiter
+	if exists && current.settings == settings {
+		return current.limiter
 	}
 
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
-	// Double-check after taking the write lock to avoid creating duplicate limiters.
-	limiter, exists = rl.rateLimiters[host]
+	// Another request may have replaced the limiter in the meantime.
+	current, exists = rl.limiters[domain]
+	if exists && current.settings == settings {
+		return current.limiter
+	}
 	if exists {
-		return limiter
+		current.limiter.Stop()
 	}
 
-	cfg := rl.state.GetSecurityConfigHost(host)
-	rate := float64(cfg.RateLimiting.RatePerIP)
-	burst := float64(cfg.RateLimiting.Burst)
-	window := time.Duration(cfg.RateLimiting.WindowSec) * time.Second
-	limiter = ratelimit.NewRateLimiter(rate, burst, window)
-	rl.rateLimiters[host] = limiter
+	// This path only runs after a configuration change, which makes it a cheap
+	// place to drop limiters of virtual hosts that no longer exist.
+	for name, stale := range rl.limiters {
+		if snapshot.VHostsByDomain[name] == nil {
+			stale.limiter.Stop()
+			delete(rl.limiters, name)
+		}
+	}
 
+	limiter := ratelimit.NewRateLimiter(
+		settings.RatePerIP,
+		settings.Burst,
+		time.Duration(settings.WindowSec)*time.Second,
+	)
+	rl.limiters[domain] = domainLimiter{settings: settings, limiter: limiter}
 	return limiter
 }
 
 func (rl *RateLimitMiddleware) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		vhost := rl.state.SnapshotView().VirtualHostForHost(r.Host)
+		snapshot := rl.state.State().Snapshot
+		vhost := snapshot.VirtualHostForHost(r.Host)
 		if vhost == nil {
 			next.ServeHTTP(w, r)
 			return
 		}
-		cfg := rl.state.GetSecurityConfigHost(vhost.Domain)
-
-		if !cfg.RateLimiting.Enabled {
+		policy := snapshot.PoliciesById[vhost.SecurityPolicyID]
+		if policy == nil || !policy.RateLimiting.Enabled {
 			next.ServeHTTP(w, r)
 			return
 		}
-
-		clientIP := rl.clientIPs.Resolve(r)
+		settings := policy.RateLimiting
 
 		// Key by the configured domain so that variants of the Host header share
-		// one limiter, the same one configuration updates replace.
-		limiter := rl.getRateLimiter(vhost.Domain)
-		if !limiter.Allow(clientIP) {
+		// one limiter.
+		limiter := rl.limiterFor(snapshot, vhost.Domain, settings)
+		if !limiter.Allow(rl.clientIPs.Resolve(r)) {
 			rl.state.Metrics.RecordRateLimitBlock()
-			w.Header().Set("X-RateLimit-Limit", strconv.Itoa(int(cfg.RateLimiting.RatePerIP)))
-			w.Header().Set("X-RateLimit-Window", strconv.Itoa(int(cfg.RateLimiting.WindowSec)))
+			w.Header().Set("X-RateLimit-Limit", strconv.Itoa(int(settings.RatePerIP)))
+			w.Header().Set("X-RateLimit-Window", strconv.Itoa(int(settings.WindowSec)))
 			w.Header().Set("X-RateLimit-Blocked", "true")
 			http.Error(w, "Too many requests", http.StatusTooManyRequests)
 			return
@@ -87,29 +104,5 @@ func (rl *RateLimitMiddleware) Middleware(next http.Handler) http.Handler {
 		rl.state.Metrics.RecordRateLimitAllow()
 
 		next.ServeHTTP(w, r)
-	})
-}
-
-func (rl *RateLimitMiddleware) UpdateRateLimiter(host string, ratePerIP, burst int, windowSec int) {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-
-	if old, ok := rl.rateLimiters[host]; ok {
-		old.Stop()
-	}
-
-	limiter := ratelimit.NewRateLimiter(
-		float64(ratePerIP),
-		float64(burst),
-		time.Duration(windowSec)*time.Second,
-	)
-
-	rl.rateLimiters[host] = limiter
-
-	logger.Info("Rate limiter updated", map[string]interface{}{
-		"host":        host,
-		"rate_per_ip": ratePerIP,
-		"burst":       burst,
-		"window_sec":  windowSec,
 	})
 }

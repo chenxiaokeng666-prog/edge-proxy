@@ -5,13 +5,16 @@ import (
 	"time"
 )
 
+const cleanupInterval = time.Minute
+
+// RateLimiter allows each client a number of requests per window, using one token
+// bucket per client. A client may spend up to burst requests at once.
 type RateLimiter struct {
 	limits map[string]*TokenBucket
 	mu     sync.RWMutex
 
 	defaultRate     float64
 	defaultCapacity float64
-	cleanupInterval time.Duration
 	stopChan        chan struct{}
 	stopped         sync.Once
 }
@@ -24,16 +27,13 @@ type TokenBucket struct {
 	mu        sync.Mutex
 }
 
-func NewRateLimiter(defaultRate, defaultCapacity float64, cleanupInterval time.Duration) *RateLimiter {
-	if cleanupInterval <= 0 {
-		cleanupInterval = time.Minute
-	}
-
+// NewRateLimiter requires positive arguments; configuration validation ensures
+// this for every enabled policy.
+func NewRateLimiter(requests, burst int32, window time.Duration) *RateLimiter {
 	rl := &RateLimiter{
 		limits:          make(map[string]*TokenBucket),
-		defaultRate:     defaultRate,
-		defaultCapacity: defaultCapacity,
-		cleanupInterval: cleanupInterval,
+		defaultRate:     float64(requests) / window.Seconds(),
+		defaultCapacity: float64(burst),
 		stopChan:        make(chan struct{}),
 	}
 	go rl.cleanupLoop()
@@ -47,18 +47,18 @@ func (rl *RateLimiter) Stop() {
 }
 
 func (rl *RateLimiter) cleanupLoop() {
-	ticker := time.NewTicker(rl.cleanupInterval)
+	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case <-ticker.C:
 			rl.mu.Lock()
-			// Buckets idle long enough are discarded to keep the limiter bounded in memory.
-			idleTTL := 10 * time.Minute
+			// A refilled bucket equals a new one, so dropping it bounds memory
+			// without giving the client extra requests.
 			for key, bucket := range rl.limits {
 				bucket.mu.Lock()
-				if time.Since(bucket.lastCheck) > idleTTL {
+				if bucket.tokens+time.Since(bucket.lastCheck).Seconds()*bucket.rate >= bucket.capacity {
 					delete(rl.limits, key)
 				}
 				bucket.mu.Unlock()

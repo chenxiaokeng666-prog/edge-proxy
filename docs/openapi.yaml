@@ -815,17 +815,23 @@ components:
           type: integer
           format: int32
           minimum: 0
-          description: Must be positive when rate limiting is enabled.
+          description: >-
+            Requests each client IP may make per window_sec.
+            Must be positive when rate limiting is enabled.
         burst:
           type: integer
           format: int32
           minimum: 0
-          description: Must be positive when rate limiting is enabled.
+          description: >-
+            Requests a client may make at once before the rate applies.
+            Must be positive when rate limiting is enabled.
         window_sec:
           type: integer
           format: int32
           minimum: 0
-          description: Must be positive when rate limiting is enabled.
+          description: >-
+            Length in seconds of the period rate_per_ip refers to.
+            Must be positive when rate limiting is enabled.
       allOf:
         - if:
             required: [enabled]
