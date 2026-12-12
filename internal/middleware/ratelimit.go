@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 )
@@ -60,7 +59,12 @@ func (rl *RateLimitMiddleware) getRateLimiter(host string) *ratelimit.RateLimite
 
 func (rl *RateLimitMiddleware) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		cfg := rl.state.GetSecurityConfigHost(r.Host)
+		vhost := rl.state.SnapshotView().VirtualHostForHost(r.Host)
+		if vhost == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		cfg := rl.state.GetSecurityConfigHost(vhost.Domain)
 
 		if !cfg.RateLimiting.Enabled {
 			next.ServeHTTP(w, r)
@@ -69,12 +73,9 @@ func (rl *RateLimitMiddleware) Middleware(next http.Handler) http.Handler {
 
 		clientIP := rl.clientIPs.Resolve(r)
 
-		host := r.Host
-		if strings.Contains(host, ":") {
-			host = strings.Split(host, ":")[0]
-		}
-
-		limiter := rl.getRateLimiter(host)
+		// Key by the configured domain so that variants of the Host header share
+		// one limiter, the same one configuration updates replace.
+		limiter := rl.getRateLimiter(vhost.Domain)
 		if !limiter.Allow(clientIP) {
 			rl.state.Metrics.RecordRateLimitBlock()
 			w.Header().Set("X-RateLimit-Limit", strconv.Itoa(int(cfg.RateLimiting.RatePerIP)))

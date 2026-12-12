@@ -31,8 +31,8 @@ func (m *Metrics) ToBackendMetricsResponse(url string) view.BackendMetricsRespon
 		FailedHealthChecks: atomic.LoadUint64(&bm.FailedHealthChecks),
 		LatencyEWMA:        loadFloat64Bits(&bm.LatencyEWMABits),
 		ErrorRateEWMA:      loadFloat64Bits(&bm.ErrorRateEWMABits),
-		CpuPercent:         loadFloat64Bits(&bm.CpuPercentBits) * 100,
-		MemoryPercent:      loadFloat64Bits(&bm.MemoryPercentBits) * 100,
+		CpuPercent:         loadFloat64Bits(&bm.CpuPercentBits),
+		MemoryPercent:      loadFloat64Bits(&bm.MemoryPercentBits),
 		ActiveConnections:  atomic.LoadUint64(&bm.ActiveConnections),
 	}
 }

@@ -100,8 +100,8 @@ func (alb *AdaptiveLB) scoreBackends(backends []*config.BackendConfig) []ScoredB
 }
 
 func (alb *AdaptiveLB) computeScore(b *config.BackendConfig, bm *metrics.BackendMetrics) float64 {
-	latency := alb.readEWMA(&bm.LatencyEWMABits)
-	errorRate := alb.readEWMA(&bm.ErrorRateEWMABits)
+	latency := alb.loadFloat(&bm.LatencyEWMABits)
+	errorRate := alb.loadFloat(&bm.ErrorRateEWMABits)
 	conns := float64(atomic.LoadUint64(&bm.ActiveConnections))
 	failStreak := float64(atomic.LoadUint32(&bm.ConsecutiveFailures))
 
@@ -113,8 +113,8 @@ func (alb *AdaptiveLB) computeScore(b *config.BackendConfig, bm *metrics.Backend
 
 	weightBonus := 1.0 + float64(b.Weight)*alb.weightFactor
 
-	cpuPercent := math.Float64frombits(bm.CpuPercentBits)
-	memPercent := math.Float64frombits(bm.MemoryPercentBits)
+	cpuPercent := alb.loadFloat(&bm.CpuPercentBits)
+	memPercent := alb.loadFloat(&bm.MemoryPercentBits)
 	cpuFactor := alb.resourceFactor(cpuPercent)
 	memFactor := alb.resourceFactor(memPercent)
 
@@ -126,7 +126,7 @@ func (alb *AdaptiveLB) computeScore(b *config.BackendConfig, bm *metrics.Backend
 	return score
 }
 
-func (alb *AdaptiveLB) readEWMA(p *uint64) float64 {
+func (alb *AdaptiveLB) loadFloat(p *uint64) float64 {
 	bits := atomic.LoadUint64(p)
 	if bits == 0 {
 		return 0
@@ -134,11 +134,13 @@ func (alb *AdaptiveLB) readEWMA(p *uint64) float64 {
 	return math.Float64frombits(bits)
 }
 
+// resourceFactor converts resource usage on a 0-100 scale into the share of
+// capacity that is still free.
 func (alb *AdaptiveLB) resourceFactor(percent float64) float64 {
 	if percent <= 0 {
 		return 1.0
 	}
-	factor := 1.0 - float64(percent)
+	factor := 1.0 - percent/100
 	if factor < alb.minResourceFactor {
 		factor = alb.minResourceFactor
 	}
@@ -150,9 +152,17 @@ func (alb *AdaptiveLB) softmaxPick(scored []ScoredBackend) *config.BackendConfig
 		return scored[0].Backend
 	}
 
+	best := scored[0].Score
+	for _, s := range scored[1:] {
+		best = math.Max(best, s.Score)
+	}
+
+	// Exponentiate distances from the best score. That leaves the probabilities
+	// unchanged but keeps every exponent <= 0; raw scores overflow to +Inf once
+	// weights reach 5, which turns the sum into NaN and always picks the last.
 	var sum float64
 	for i := range scored {
-		scored[i].Score = math.Exp((scored[i].Score * 100) / alb.temperature)
+		scored[i].Score = math.Exp((scored[i].Score - best) * 100 / alb.temperature)
 		sum += scored[i].Score
 	}
 

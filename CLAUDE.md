@@ -63,7 +63,7 @@ Consequences:
 - Components with their own derived state are notified by callbacks wired in `proxy.NewProxy`: rate limiters are cached per host, and an added, re-enabled or re-addressed backend triggers an immediate probe.
 - `HealthManager` captures `health_check` settings at `Start`; they do not change at runtime.
 
-Backends are keyed by ID in config and health state, but by **URL** in `internal/metrics`.
+Backends are keyed by ID in config and health state, but by **URL** in `internal/metrics`. CPU and memory usage are on a 0-100 scale everywhere.
 
 ### Request path
 
@@ -71,7 +71,18 @@ Backends are keyed by ID in config and health state, but by **URL** in `internal
 
 `/health`, `/metrics` and `/metrics/prometheus` are registered on the public mux for every method on purpose. Otherwise they would fall through to `/` and be proxied to a backend.
 
-`ProxyHandler` picks the virtual host, then the longest path route matching on whole segments, then filters to enabled and healthy backends before load balancing. A request is retried at most once, on a different backend, and only if it can be replayed. Upgrade requests get 501.
+Match hosts only through `Snapshot.VirtualHostForHost`, which is case-insensitive and ignores ports. Routing and rate limiting must agree on it, or a request can be routed without its limit.
+
+`ProxyHandler` picks the virtual host, then the longest path route matching on whole segments, then filters to enabled and healthy backends before load balancing. A request is retried at most once, on a different backend, and only for safe methods without a body. Upgrade requests get 501.
+
+Forwarding is deliberately hand-written instead of using `httputil.ReverseProxy`. Its invariants live in `upstream.go`:
+
+- Requests go through `Transport.RoundTrip`, never `http.Client.Do`, which would follow redirects.
+- `response_timeout_ms` limits each wait for the backend, not the whole exchange. Do not add an overall deadline: it would cut off long downloads and streams.
+- If the backend fails after headers were sent, the handler panics with `http.ErrAbortHandler` so the client does not mistake a truncated body for a complete one.
+- A backend counts as busy until its response body is closed. Latency is time to headers.
+- Failures caused by the client (`errClientGone`) must not affect backend health, error rate or latency.
+- Upstream paths are built from the escaped path, so `%2F` survives.
 
 ### Adding or changing an admin endpoint
 

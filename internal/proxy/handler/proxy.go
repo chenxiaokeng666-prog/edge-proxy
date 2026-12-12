@@ -6,12 +6,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/ktrubilo9/edge-proxy/internal/config"
@@ -19,6 +17,14 @@ import (
 	"github.com/ktrubilo9/edge-proxy/internal/logger"
 	"github.com/ktrubilo9/edge-proxy/internal/proxy/runtime"
 )
+
+// statusClientClosedRequest is the non-standard code nginx uses for a client that
+// gave up before the response was ready. It only reaches logs and metrics.
+const statusClientClosedRequest = 499
+
+// errClientGone marks failures caused by the client, which must not count
+// against the backend.
+var errClientGone = errors.New("client closed the request")
 
 func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -29,32 +35,24 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		originalPath := r.URL.Path
 		requestID := ensureRequestID(w, r)
 
-		host := r.Host
-		if strings.Contains(host, ":") {
-			host = strings.Split(host, ":")[0]
-		}
+		host := config.NormalizeHost(r.Host)
 
 		var targetBackends []string
-		var vhost *config.VirtualHost
 		var pathRoute *config.PathRoute
 		longestPathMatch := -1
-		for i := range snapshot.Raw.VirtualHosts {
-			vh := &snapshot.Raw.VirtualHosts[i]
-			if vh.Domain == host {
-				vhost = vh
-				targetBackends = vh.BackendIDs
-				// Prefer the longest matching route so specific prefixes beat broader catch-all routes.
-				for j := range vh.PathRoutes {
-					pr := &vh.PathRoutes[j]
-					if pathRouteMatches(r.URL.Path, pr.Path) && len(pr.Path) > longestPathMatch {
-						pathRoute = pr
-						longestPathMatch = len(pr.Path)
-						if len(pr.BackendIDs) > 0 {
-							targetBackends = pr.BackendIDs
-						}
+		vhost := snapshot.VirtualHostForHost(r.Host)
+		if vhost != nil {
+			targetBackends = vhost.BackendIDs
+			// Prefer the longest matching route so specific prefixes beat broader catch-all routes.
+			for i := range vhost.PathRoutes {
+				pr := &vhost.PathRoutes[i]
+				if pathRouteMatches(r.URL.Path, pr.Path) && len(pr.Path) > longestPathMatch {
+					pathRoute = pr
+					longestPathMatch = len(pr.Path)
+					if len(pr.BackendIDs) > 0 {
+						targetBackends = pr.BackendIDs
 					}
 				}
-				break
 			}
 		}
 
@@ -79,25 +77,22 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 			}
 
 			state.Metrics.HTTP.RecordStatusCode(statusCode)
-			if statusCode >= 400 {
-				atomic.AddUint64(&state.Metrics.FailedRequests, 1)
-			}
 			http.Error(w, responseMsg, statusCode)
 		}
 
+		// reject answers requests that never reached a backend.
+		reject := func(statusCode int, responseMsg string) {
+			state.Metrics.RecordRejectedRequest()
+			logAndReturn(statusCode, responseMsg, "", nil, nil)
+		}
+
 		if isUpgradeRequest(r.Header) {
-			logAndReturn(
-				http.StatusNotImplemented,
-				"HTTP protocol upgrades are not supported",
-				"",
-				nil,
-				nil,
-			)
+			reject(http.StatusNotImplemented, "HTTP protocol upgrades are not supported")
 			return
 		}
 
 		if vhost == nil || len(targetBackends) == 0 {
-			logAndReturn(http.StatusForbidden, "Unknown host", "", nil, nil)
+			reject(http.StatusForbidden, "Unknown host")
 			return
 		}
 
@@ -113,13 +108,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		}
 
 		if len(backends) == 0 {
-			logAndReturn(http.StatusServiceUnavailable, "No active backends available", "", nil, nil)
-			return
-		}
-
-		backendCandidates := append([]*config.BackendConfig(nil), backends...)
-		if len(backendCandidates) == 0 {
-			logAndReturn(http.StatusServiceUnavailable, "No available backend", "", nil, nil)
+			reject(http.StatusServiceUnavailable, "No active backends available")
 			return
 		}
 
@@ -138,13 +127,32 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 			fields["strip_prefix"] = pathRoute.StripPrefix
 		}
 
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-		defer cancel()
+		var upload *clientBody
+		if hasBody(r) {
+			upload = &clientBody{body: r.Body, controller: http.NewResponseController(w)}
+			defer func() {
+				_ = upload.Close()
+			}()
+		}
 
-		resp, backend, err := executeProxyRequest(ctx, state, current, r, pathRoute, host, requestID, backendCandidates)
+		resp, backend, latency, err := executeProxyRequest(state, current, r, upload, pathRoute, host, requestID, backends)
+		if upload != nil {
+			upload.closeUnfinishedUpload(w.Header())
+		}
 		duration := time.Since(start)
 		fields["duration_ms"] = duration.Milliseconds()
+		latencyMs := durationMs(latency)
 
+		if errors.Is(err, errClientGone) {
+			fields["error_type"] = "client_closed"
+			fields["error_details"] = err.Error()
+			if backend != nil {
+				fields["attempted_backend"] = backend.URL
+				state.Metrics.RecordRequestCanceled(backend.URL)
+			}
+			logAndReturn(statusClientClosedRequest, "Client closed request", "", fields, err)
+			return
+		}
 		if err != nil {
 			statusCode := http.StatusBadGateway
 			responseMessage := "Backend error"
@@ -155,17 +163,15 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 				fields["error_type"] = "backend_selection"
 			}
 			fields["error_details"] = err.Error()
+			var netErr net.Error
+			if errors.As(err, &netErr) {
+				fields["timeout"] = netErr.Timeout()
+			}
 			if backend != nil {
 				fields["attempted_backend"] = backend.URL
-			}
-			if netErr, ok := err.(net.Error); ok {
-				fields["timeout"] = netErr.Timeout()
-				if backend != nil && netErr.Timeout() {
-					state.Metrics.RecordTimeout(backend.URL)
-				}
-			}
-			if backend != nil {
-				state.Metrics.RecordRequestEnd(backend.URL, float64(duration.Nanoseconds())/1e6, true, int32(statusCode))
+				state.Metrics.RecordRequestEnd(backend.URL, latencyMs, true, int32(statusCode))
+			} else {
+				state.Metrics.RecordRejectedRequest()
 			}
 			logAndReturn(statusCode, responseMessage, "", fields, err)
 			return
@@ -178,6 +184,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		// Filter only the upstream header map before copying it. The response
 		// writer already contains proxy-owned headers such as X-Request-ID.
 		removeHopByHopHeaders(resp.Header)
+		resp.Header.Del("X-Request-ID")
 		for k, v := range resp.Header {
 			for _, vv := range v {
 				w.Header().Add(k, vv)
@@ -185,35 +192,34 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		}
 		w.WriteHeader(resp.StatusCode)
 
-		responseSize, err := io.Copy(w, resp.Body)
-		if err != nil {
-			fields["error_type"] = "response_write"
-			fields["error"] = err.Error()
-			state.Metrics.RecordRequestEnd(backend.URL, float64(duration.Nanoseconds())/1e6, true, int32(resp.StatusCode))
-			logger.Error("Proxy response write failed after headers were sent", fields)
-			atomic.AddUint64(&state.Metrics.FailedRequests, 1)
-			return
-		}
-		state.Metrics.RecordRequestEnd(backend.URL, float64(duration.Nanoseconds())/1e6, false, int32(resp.StatusCode))
-
+		responseSize, readErr, writeErr := copyResponse(w, resp)
 		state.Metrics.RecordResponseSize(responseSize)
-
 		fields["response_size"] = responseSize
 		fields["status"] = resp.StatusCode
 		fields["backend_url"] = backend.URL
+
+		if writeErr != nil || (readErr != nil && r.Context().Err() != nil) {
+			fields["error_type"] = "client_closed"
+			state.Metrics.RecordRequestCanceled(backend.URL)
+			logger.Info("Client disconnected before the response was complete", fields)
+			return
+		}
+		if readErr != nil {
+			fields["error_type"] = "upstream_body"
+			fields["error"] = readErr.Error()
+			state.Metrics.RecordRequestEnd(backend.URL, latencyMs, true, http.StatusBadGateway)
+			logger.Error("Backend response ended early after headers were sent", fields)
+			// The status line is already on the wire. Returning normally would
+			// end the response cleanly and pass truncated data off as complete,
+			// so drop the connection instead.
+			panic(http.ErrAbortHandler)
+		}
+
+		// Latency is the time until the backend's headers arrived. Including the
+		// body would make backends that serve large files look slow.
+		state.Metrics.RecordRequestEnd(backend.URL, latencyMs, resp.StatusCode >= http.StatusInternalServerError, int32(resp.StatusCode))
 		logger.LogRequest(start, "", r.Method, originalPath, resp.StatusCode, backend.URL, duration, "", fields)
 	}
-}
-
-func stripRoutePrefix(requestPath string, routePrefix string) string {
-	stripped := strings.TrimPrefix(requestPath, routePrefix)
-	if stripped == "" {
-		return "/"
-	}
-	if !strings.HasPrefix(stripped, "/") {
-		return "/" + stripped
-	}
-	return stripped
 }
 
 func pathRouteMatches(requestPath string, routePath string) bool {
@@ -243,40 +249,46 @@ func newRequestID() string {
 	return hex.EncodeToString(buf)
 }
 
+// executeProxyRequest returns the response together with the backend that gave the
+// final result and how long that backend took. Time lost on an earlier attempt is
+// charged to the backend that failed.
 func executeProxyRequest(
-	ctx context.Context,
 	state *runtime.Runtime,
 	current *runtime.RuntimeState,
 	original *http.Request,
+	upload *clientBody,
 	pathRoute *config.PathRoute,
 	host string,
 	requestID string,
 	backends []*config.BackendConfig,
-) (*http.Response, *config.BackendConfig, error) {
+) (*http.Response, *config.BackendConfig, time.Duration, error) {
 	retryable := isRetryableRequest(original)
 	candidates := append([]*config.BackendConfig(nil), backends...)
 	var lastErr error
 	var lastBackend *config.BackendConfig
+	var latency time.Duration
 
 	for attempt := 0; len(candidates) > 0; attempt++ {
 		backend, err := current.LoadBalancer.Next(candidates)
 		if err != nil {
-			return nil, lastBackend, fmt.Errorf("select backend: %w", err)
+			return nil, lastBackend, latency, fmt.Errorf("select backend: %w", err)
 		}
 		if backend == nil {
-			return nil, lastBackend, errors.New(
+			return nil, lastBackend, latency, errors.New(
 				"load balancer returned nil backend without an error",
 			)
 		}
 		lastBackend = backend
 
-		resp, err := doProxyRequest(ctx, state, current, original, pathRoute, host, requestID, backend)
+		attemptStart := time.Now()
+		resp, err := doProxyRequest(state, current, original, upload, pathRoute, host, requestID, backend)
+		latency = time.Since(attemptStart)
 		if err == nil {
-			return resp, backend, nil
+			return resp, backend, latency, nil
 		}
 
 		lastErr = err
-		if !retryable || attempt > 0 {
+		if !retryable || attempt > 0 || errors.Is(err, errClientGone) {
 			break
 		}
 
@@ -286,6 +298,10 @@ func executeProxyRequest(
 		if len(candidates) == 0 {
 			break
 		}
+
+		// The final attempt is recorded with the request. Record this one here, or
+		// a successful retry would hide the failure from the load balancer.
+		state.Metrics.RecordBackendResult(backend.URL, durationMs(latency), true, http.StatusBadGateway)
 
 		logger.Warn("Retrying request on alternate backend", map[string]interface{}{
 			"request_id":     requestID,
@@ -297,14 +313,18 @@ func executeProxyRequest(
 		})
 	}
 
-	return nil, lastBackend, lastErr
+	return nil, lastBackend, latency, lastErr
+}
+
+func durationMs(d time.Duration) float64 {
+	return float64(d.Nanoseconds()) / 1e6
 }
 
 func doProxyRequest(
-	ctx context.Context,
 	state *runtime.Runtime,
 	current *runtime.RuntimeState,
 	original *http.Request,
+	upload *clientBody,
 	pathRoute *config.PathRoute,
 	host string,
 	requestID string,
@@ -314,19 +334,20 @@ func doProxyRequest(
 	if err != nil {
 		return nil, err
 	}
+	requestURL, err := upstreamURL(targetURL, original.URL, pathRoute)
+	if err != nil {
+		return nil, err
+	}
 
-	state.Metrics.IncrementActiveConnections(backend.URL)
-	defer state.Metrics.DecrementActiveConnections(backend.URL)
+	ctx, cancel := context.WithCancelCause(original.Context())
+	responseTimeout := time.Duration(current.Snapshot.Raw.Timeouts.ResponseTimeoutMs) * time.Millisecond
+	watchdog := newUpstreamWatchdog(responseTimeout, cancel)
 
-	// Clone preserves the inbound request for a possible retry. Bodies are
-	// reopened through GetBody, which is why non-replayable bodies are not retried.
+	// Clone preserves the inbound request for a possible retry.
 	req := original.Clone(ctx)
-	if original.Body != nil && original.GetBody != nil {
-		body, bodyErr := original.GetBody()
-		if bodyErr != nil {
-			return nil, bodyErr
-		}
-		req.Body = body
+	if upload != nil {
+		upload.watchdog = watchdog
+		req.Body = upload
 	}
 
 	// ClientIPResolver has already replaced any untrusted forwarding chain with
@@ -339,8 +360,7 @@ func doProxyRequest(
 	req.TransferEncoding = nil
 	req.Trailer = nil
 
-	req.URL.Scheme = targetURL.Scheme
-	req.URL.Host = targetURL.Host
+	req.URL = requestURL
 	req.RequestURI = ""
 	req.Host = targetURL.Host
 	req.Header.Set("X-Request-ID", requestID)
@@ -351,14 +371,40 @@ func doProxyRequest(
 		forwardedFor = ip
 	}
 	req.Header.Set("X-Forwarded-For", forwardedFor)
-	if pathRoute != nil && pathRoute.StripPrefix {
-		req.URL.Path = stripRoutePrefix(req.URL.Path, pathRoute.Path)
-		req.URL.RawPath = req.URL.Path
+
+	state.Metrics.IncrementActiveConnections(backend.URL)
+
+	// Use the transport directly. http.Client would follow redirects, hiding them
+	// from the client and letting a backend make the proxy fetch arbitrary URLs.
+	resp, err := current.HTTPClient.Transport.RoundTrip(req)
+	if err != nil {
+		timedOut := isUpstreamTimeout(ctx)
+		watchdog.stop()
+		state.Metrics.DecrementActiveConnections(backend.URL)
+
+		if original.Context().Err() != nil || (upload != nil && upload.failed.Load()) {
+			return nil, fmt.Errorf("%w: %w", errClientGone, err)
+		}
+		if timedOut {
+			err = upstreamTimeoutError{}
+		}
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			state.Metrics.RecordTimeout(backend.URL)
+		}
+		recordPassiveHealth(current, backend, nil, err)
+		return nil, err
 	}
 
-	resp, err := current.HTTPClient.Do(req)
-	recordPassiveHealth(current, backend, resp, err)
-	return resp, err
+	watchdog.disarm()
+	resp.Body = &upstreamBody{
+		ReadCloser: resp.Body,
+		ctx:        ctx,
+		watchdog:   watchdog,
+		release:    func() { state.Metrics.DecrementActiveConnections(backend.URL) },
+	}
+	recordPassiveHealth(current, backend, resp, nil)
+	return resp, nil
 }
 
 func recordPassiveHealth(
@@ -390,13 +436,20 @@ func recordPassiveHealth(
 	}
 }
 
+// isRetryableRequest allows a retry only for safe methods without a body. A
+// server-side request body is a one-shot stream, and the failed attempt may have
+// consumed part of it.
 func isRetryableRequest(r *http.Request) bool {
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace:
-		return true
+		return !hasBody(r)
 	default:
-		return r.GetBody != nil
+		return false
 	}
+}
+
+func hasBody(r *http.Request) bool {
+	return r.Body != nil && r.Body != http.NoBody
 }
 
 func filterOutBackend(backends []*config.BackendConfig, targetID string) []*config.BackendConfig {

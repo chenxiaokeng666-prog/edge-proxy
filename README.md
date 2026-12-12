@@ -146,7 +146,7 @@ Important fields:
 | `virtual_hosts` | Host-based routing policies using `backend_ids` |
 | `path_routes` | Optional path-specific backend selection |
 | `health_check` | Active and passive checks, scheduling, thresholds, concurrency, recovery backoff, and transport limits |
-| `timeouts` | Outbound HTTP transport timeouts |
+| `timeouts` | Outbound HTTP transport timeouts. `response_timeout_ms` limits each wait for the backend (for headers, then for each part of the body), not the whole response |
 | `logging` | Log level and asynchronous logging settings |
 | `security.policies` | Reusable security policies referenced by `security_policy_id` |
 
@@ -164,6 +164,7 @@ frequency for unhealthy backends and is capped by `recovery.backoff.max_ms`.
 
 When passive checking is enabled, upstream connection errors and HTTP 5xx
 responses count as failures, while responses below 500 count as successes.
+Requests abandoned by the client are ignored.
 Passive observations use the same thresholds as active probes. If health
 checking is disabled, enabled backends are considered available immediately.
 
@@ -277,8 +278,7 @@ authenticated control plane.
 - Newly added or freshly started backends may return 503 until health checks
   mark them active.
 - The adaptive load balancer is implemented but still experimental.
-- HTTP upgrades, trailers, and complete hop-by-hop header filtering are not yet
-  supported.
+- HTTP upgrades and trailers are not yet supported.
 - Request size, URL length, and header limits are not yet configurable per
   virtual host.
 
