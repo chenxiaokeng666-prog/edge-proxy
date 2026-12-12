@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -9,65 +10,26 @@ import (
 	"os"
 	"runtime"
 	"strconv"
-	"strings"
+	"sync"
 	"time"
 )
 
 var serverID string
+
+// mu guards the state changed through the /api/admin endpoints.
+var mu sync.Mutex
 var cpuWorkers []chan struct{}
 var memoryHog [][]byte
+var metricsDisabled bool
 
 func init() {
 	hostname, _ := os.Hostname()
-	serverID = fmt.Sprintf("%s.%d", hostname, rand.Intn(100))
+	serverID = fmt.Sprintf("%s.%d", hostname, rand.Intn(1_000_000))
 }
 
 type SystemMetrics struct {
 	CpuPercent    float32 `json:"cpu_percent"`
 	MemoryPercent float32 `json:"memory_percent"`
-}
-
-func readCPU() (idle, total uint64) {
-	data, _ := os.ReadFile("/proc/stat")
-	fields := strings.Fields(strings.Split(string(data), "\n")[0])
-	for i, v := range fields[1:] {
-		val, _ := strconv.ParseUint(v, 10, 64)
-		total += val
-		if i == 3 {
-			idle = val
-		}
-	}
-	return
-}
-
-func cpuPercent() float32 {
-	idle1, total1 := readCPU()
-	time.Sleep(200 * time.Millisecond)
-	idle2, total2 := readCPU()
-
-	idleTicks := float32(idle2 - idle1)
-	totalTicks := float32(total2 - total1)
-	return (1.0 - idleTicks/totalTicks) * 100
-}
-
-func MemoryPercent() float32 {
-	data, _ := os.ReadFile("/proc/meminfo")
-	lines := strings.Split(string(data), "\n")
-	var total, available float64
-	for _, line := range lines {
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			continue
-		}
-		switch fields[0] {
-		case "MemTotal:":
-			total, _ = strconv.ParseFloat(fields[1], 64)
-		case "MemAvailable:":
-			available, _ = strconv.ParseFloat(fields[1], 64)
-		}
-	}
-
-	return float32((total - available) / total * 100)
 }
 
 func writeResponse(w http.ResponseWriter, format string, args ...interface{}) {
@@ -76,8 +38,16 @@ func writeResponse(w http.ResponseWriter, format string, args ...interface{}) {
 	}
 }
 
-func main() {
+// work burns a fixed amount of CPU, unlike /delay, which only waits.
+func work(rounds int) {
+	sum := sha256.Sum256([]byte(serverID))
+	for range rounds {
+		sum = sha256.Sum256(sum[:])
+	}
+	runtime.KeepAlive(sum)
+}
 
+func main() {
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeResponse(w, "%s\n", serverID)
 	})
@@ -90,16 +60,36 @@ func main() {
 
 	// Used by the proxy to collect backend resource metrics.
 	http.HandleFunc("/admin/metrics", func(w http.ResponseWriter, r *http.Request) {
-		cpu := cpuPercent()
-		mem := MemoryPercent()
+		mu.Lock()
+		disabled := metricsDisabled
+		mu.Unlock()
+		if disabled {
+			http.NotFound(w, r)
+			return
+		}
 		metrics := SystemMetrics{
-			CpuPercent:    cpu,
-			MemoryPercent: mem,
+			CpuPercent:    systemUsage.cpuPercent(),
+			MemoryPercent: systemUsage.memoryPercent(),
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(metrics); err != nil {
 			log.Printf("Failed to encode metrics response: %v", err)
 		}
+	})
+
+	// Simulates a backend that does not report its resource usage.
+	http.HandleFunc("/api/admin/metrics", func(w http.ResponseWriter, r *http.Request) {
+		enabled := r.URL.Query().Get("enabled") != "false"
+		mu.Lock()
+		metricsDisabled = !enabled
+		mu.Unlock()
+		writeResponse(w, "Resource metrics enabled: %t\n", enabled)
+	})
+
+	http.HandleFunc("/work", func(w http.ResponseWriter, r *http.Request) {
+		rounds, _ := strconv.Atoi(r.URL.Query().Get("rounds"))
+		work(min(rounds, 1_000_000))
+		writeResponse(w, "%s\n", serverID)
 	})
 
 	http.HandleFunc("/api/admin/cpu", func(w http.ResponseWriter, r *http.Request) {
@@ -109,6 +99,8 @@ func main() {
 			count = 1
 		}
 
+		mu.Lock()
+		defer mu.Unlock()
 		for i := 0; i < count; i++ {
 			stop := make(chan struct{})
 			cpuWorkers = append(cpuWorkers, stop)
@@ -129,6 +121,8 @@ func main() {
 	})
 
 	http.HandleFunc("/api/admin/cpu/stop", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
 		for _, ch := range cpuWorkers {
 			close(ch)
 		}
@@ -148,13 +142,17 @@ func main() {
 			block[i] = byte(rand.Intn(256))
 		}
 
+		mu.Lock()
 		memoryHog = append(memoryHog, block)
+		mu.Unlock()
 
 		writeResponse(w, "Allocated %d MB memory\n", mb)
 	})
 
 	http.HandleFunc("/api/admin/memory/clear", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		memoryHog = nil
+		mu.Unlock()
 		runtime.GC()
 		writeResponse(w, "Cleared allocated memory\n")
 	})
@@ -172,7 +170,11 @@ func main() {
 		writeResponse(w, "%s\n", serverID)
 	})
 
-	if err := http.ListenAndServe(":3000", nil); err != nil {
+	addr := os.Getenv("LISTEN_ADDR")
+	if addr == "" {
+		addr = ":3000"
+	}
+	if err := http.ListenAndServe(addr, nil); err != nil {
 		log.Fatalf("Mock backend server failed: %v", err)
 	}
 }
