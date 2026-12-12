@@ -28,6 +28,7 @@ service ProxyAdmin {
     // load balancer
     rpc GetLoadBalancer(Empty) returns (LoadBalancerConfig);
     rpc SetLoadBalancer(LoadBalancerConfig) returns (BasicResponse);
+    rpc GetDecisions(GetDecisionsRequest) returns (GetDecisionsResponse);
 
     // security
     rpc GetPolicies(Empty) returns (GetPoliciesResponse);
@@ -131,6 +132,53 @@ message ServerConfig {
 
 message LoadBalancerConfig {
     string strategy = 1;
+}
+
+message GetDecisionsRequest {
+    // Configured domain. Empty matches every host.
+    string host = 1;
+    // Chosen backend. Empty matches every decision.
+    string backend_id = 2;
+    // 0 selects the default.
+    int32 limit = 3;
+}
+
+message GetDecisionsResponse {
+    // Newest first.
+    repeated Decision decisions = 1;
+}
+
+message Decision {
+    string time = 1;
+    string request_id = 2;
+    string method = 3;
+    string host = 4;
+    string route = 5;
+    string strategy = 6;
+    int32 attempt = 7;
+    string backend_id = 8;
+    string outcome = 9;
+    int32 status_code = 10;
+    double latency_ms = 11;
+    repeated DecisionCandidate candidates = 12;
+    repeated ExcludedBackend excluded = 13;
+}
+
+// Fields are optional so that zero and "not used by the strategy" differ.
+message DecisionCandidate {
+    string backend_id = 1;
+    optional double score = 2;
+    optional double probability = 3;
+    optional uint64 active_connections = 4;
+    optional double latency_ms = 5;
+    optional double error_rate = 6;
+    optional double cpu_percent = 7;
+    optional double memory_percent = 8;
+}
+
+message ExcludedBackend {
+    string backend_id = 1;
+    string reason = 2;
 }
 
 // ================= SECURITY =================

@@ -148,3 +148,7 @@ func (f *fakeAdminClient) UpdateVirtualHost(_ context.Context, req *adminpb.Upda
 func (f *fakeAdminClient) RemoveVirtualHost(_ context.Context, req *adminpb.RemoveVirtualHostRequest, _ ...grpc.CallOption) (*adminpb.BasicResponse, error) {
 	return fakeReply[*adminpb.BasicResponse](f, "RemoveVirtualHost", req)
 }
+
+func (f *fakeAdminClient) GetDecisions(_ context.Context, req *adminpb.GetDecisionsRequest, _ ...grpc.CallOption) (*adminpb.GetDecisionsResponse, error) {
+	return fakeReply[*adminpb.GetDecisionsResponse](f, "GetDecisions", req)
+}

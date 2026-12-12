@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"github.com/ktrubilo9/edge-proxy/internal/config"
+	"github.com/ktrubilo9/edge-proxy/internal/decision"
 	"github.com/ktrubilo9/edge-proxy/internal/lb"
 	"github.com/ktrubilo9/edge-proxy/internal/logger"
 	"github.com/ktrubilo9/edge-proxy/internal/metrics"
@@ -27,9 +28,10 @@ type RuntimeState struct {
 type Runtime struct {
 	updateMu sync.Mutex
 
-	Config   *config.Service
-	Metrics  *metrics.Metrics
-	statuses *BackendRegistry
+	Config    *config.Service
+	Metrics   *metrics.Metrics
+	Decisions *decision.Log
+	statuses  *BackendRegistry
 
 	state atomic.Pointer[RuntimeState]
 
@@ -178,9 +180,10 @@ func NewRuntime(configPath string) (*Runtime, error) {
 	runtimeMetrics := metrics.NewMetrics()
 
 	rt := &Runtime{
-		Config:   cfgService,
-		Metrics:  runtimeMetrics,
-		statuses: NewBackendRegistry(),
+		Config:    cfgService,
+		Metrics:   runtimeMetrics,
+		Decisions: decision.NewLog(),
+		statuses:  NewBackendRegistry(),
 	}
 
 	for _, b := range snapshot.Raw.Backends {
@@ -582,7 +585,7 @@ func (rt *Runtime) GetPolicies() []view.SecurityPolicyResponse {
 
 func (rt *Runtime) GetVirtualHostSecurity(domain string) *view.VirtualHostSecurityResponse {
 	snapshot := rt.State().Snapshot
-	vhost := snapshot.VHostsByDomain[domain]
+	vhost := snapshot.VirtualHostForHost(domain)
 	if vhost == nil {
 		return nil
 	}
@@ -604,7 +607,7 @@ func (rt *Runtime) GetVirtualHostSecurity(domain string) *view.VirtualHostSecuri
 }
 
 func (rt *Runtime) GetVirtualHost(host string) *view.VirtualHostResponse {
-	vhost := rt.State().Snapshot.VHostsByDomain[host]
+	vhost := rt.State().Snapshot.VirtualHostForHost(host)
 	if vhost == nil {
 		return nil
 	}

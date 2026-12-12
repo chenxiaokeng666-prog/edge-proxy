@@ -134,6 +134,59 @@ func TestProxyHandlerStreamsChunksAndTracksConnectionUntilBodyEnds(t *testing.T)
 	eventually(t, "connection to be released", func() bool { return activeConnections(rt, backend.URL) == 0 })
 }
 
+func TestProxyHandlerMeasuresDurationUntilResponseEnds(t *testing.T) {
+	const bodyTime = 300 * time.Millisecond
+	tests := map[string]struct {
+		finish     func() // ends the backend response
+		disconnect bool
+	}{
+		"complete response":  {finish: func() {}},
+		"backend breaks off": {finish: func() { panic(http.ErrAbortHandler) }},
+		"client disconnects": {finish: func() {}, disconnect: true},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			backend := startBackend(t, func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.WriteString(w, "start")
+				_ = http.NewResponseController(w).Flush()
+				if tt.disconnect {
+					<-r.Context().Done()
+					return
+				}
+				time.Sleep(bodyTime)
+				tt.finish()
+			})
+			rt := newSingleRouteTestRuntime(t, "app.local", backend.URL, nil)
+			proxy := startProxy(t, rt)
+
+			resp := mustProxyGet(t, proxy, "/")
+			if got := activeConnections(rt, backend.URL); got != 1 {
+				t.Errorf("active connections during the response = %d, want 1", got)
+			}
+			if tt.disconnect {
+				time.Sleep(bodyTime)
+				_ = resp.Body.Close()
+			} else {
+				_, _ = io.ReadAll(resp.Body)
+			}
+
+			eventually(t, "duration to be recorded", func() bool {
+				count, _, _ := rt.Metrics.RequestDuration.Snapshot()
+				return count == 1
+			})
+			if _, sum, _ := rt.Metrics.RequestDuration.Snapshot(); sum < bodyTime.Seconds()*0.9 {
+				t.Errorf("duration = %.3fs, want at least the %v the body took", sum, bodyTime)
+			}
+			if latency := rt.Metrics.ToBackendMetricsResponse(backend.URL).LatencyEWMA; latency > 200 {
+				t.Errorf("backend latency = %.0fms, want only the time to the headers", latency)
+			}
+			if got := activeConnections(rt, backend.URL); got != 0 {
+				t.Errorf("active connections after the response = %d, want 0", got)
+			}
+		})
+	}
+}
+
 func TestProxyHandlerSendsHeadersBeforeFirstStreamedChunk(t *testing.T) {
 	release := make(chan struct{})
 	backend := startBackend(t, func(w http.ResponseWriter, _ *http.Request) {
@@ -305,7 +358,7 @@ func TestProxyHandlerMatchesHostCaseInsensitively(t *testing.T) {
 	backend := startBackend(t, func(http.ResponseWriter, *http.Request) {})
 	for _, domain := range []string{"app.local", "App.Local"} {
 		rt := newSingleRouteTestRuntime(t, domain, backend.URL, nil)
-		for _, host := range []string{"app.local", "APP.local", "App.Local:8080"} {
+		for _, host := range []string{"app.local", "APP.local", "App.Local:8080", "app.local."} {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.Host = host
 			rec := httptest.NewRecorder()

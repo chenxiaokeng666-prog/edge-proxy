@@ -9,33 +9,29 @@ type Snapshot struct {
 	Raw            *FullConfig
 	BackendsById   map[string]*BackendConfig
 	PoliciesById   map[string]*SecurityPolicy
-	VHostsByDomain map[string]*VirtualHost
+	VHostsByDomain map[string]*VirtualHost // keyed by NormalizeHost(Domain)
 }
 
-// NormalizeHost reduces a Host header to the form used for matching. Host names
-// are case-insensitive and may carry a port.
+// NormalizeHost reduces a Host header or a configured domain to the form used
+// for matching: lowercase, without a port, without the brackets of an IPv6
+// address and without the final dot of a fully qualified name.
 func NormalizeHost(host string) string {
 	if name, _, err := net.SplitHostPort(host); err == nil {
 		host = name
+	} else if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = host[1 : len(host)-1]
 	}
-	return strings.ToLower(host)
+	return strings.ToLower(strings.TrimSuffix(host, "."))
 }
 
 // VirtualHostForHost finds the virtual host serving a Host header. Routing and
 // security policies must both use it: if they disagreed about which names match,
 // a request could be routed without its rate limit.
 func (s *Snapshot) VirtualHostForHost(host string) *VirtualHost {
-	if s == nil || s.Raw == nil {
+	if s == nil {
 		return nil
 	}
-
-	host = NormalizeHost(host)
-	for i := range s.Raw.VirtualHosts {
-		if strings.EqualFold(s.Raw.VirtualHosts[i].Domain, host) {
-			return &s.Raw.VirtualHosts[i]
-		}
-	}
-	return nil
+	return s.VHostsByDomain[NormalizeHost(host)]
 }
 
 func BuildSnapshot(cfg *FullConfig) *Snapshot {
@@ -64,7 +60,7 @@ func BuildSnapshot(cfg *FullConfig) *Snapshot {
 
 	for i := range cfg.VirtualHosts {
 		vhost := &cfg.VirtualHosts[i]
-		snapshot.VHostsByDomain[vhost.Domain] = vhost
+		snapshot.VHostsByDomain[NormalizeHost(vhost.Domain)] = vhost
 	}
 
 	return snapshot

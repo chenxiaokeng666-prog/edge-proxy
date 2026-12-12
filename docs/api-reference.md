@@ -34,7 +34,7 @@ required.
 - `internal/admin/handler` defines HTTP request and response behavior.
 - `internal/api/admin.proto` defines the snake_case JSON wire schemas.
 
-The repository test compares the 18 registered method/path pairs with the
+The repository test compares the 19 registered method/path pairs with the
 OpenAPI document so route changes cannot silently leave the contract behind.
 
 ## Operations
@@ -47,6 +47,7 @@ OpenAPI document so route changes cannot silently leave the contract behind.
 | Policies | `GET /api/security/policies`; `PUT /api/security/policies/{id}` |
 | Server config | `GET, PUT /api/config/server` |
 | Load balancer | `GET, PUT /api/config/lb` |
+| Routing decisions | `GET /api/decisions` |
 
 The generated **API Reference** tab contains schemas, examples, response
 codes, and ready-to-adapt cURL, Go, JavaScript, and Python requests.

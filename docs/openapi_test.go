@@ -16,7 +16,7 @@ import (
 	"go.yaml.in/yaml/v2"
 )
 
-const expectedAdminRouteCount = 18
+const expectedAdminRouteCount = 19
 
 type openAPIDocument struct {
 	Paths map[string]openAPIPathItem `yaml:"paths"`

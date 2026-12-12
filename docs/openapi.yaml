@@ -35,6 +35,8 @@ tags:
     description: Manage reusable rate-limiting policies and host assignments.
   - name: Runtime configuration
     description: Inspect and update server and load-balancer settings.
+  - name: Observability
+    description: See why requests went where they did.
 paths:
   /api/backend:
     get:
@@ -573,6 +575,77 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/decisions:
+    get:
+      tags: [Observability]
+      operationId: listDecisions
+      summary: List recent routing decisions
+      description: |
+        Returns why the proxy chose a backend, newest first. The proxy keeps the
+        last 1000 decisions in memory, so they are lost when it restarts.
+
+        Every attempt is a decision of its own: a retried request appears twice
+        with the same `request_id`. Fields that are empty or zero are omitted,
+        except in `candidates`, where a missing field means that the strategy
+        does not use it. Request paths and queries are never recorded.
+      parameters:
+        - name: host
+          in: query
+          description: Only decisions for this virtual-host domain.
+          schema:
+            type: string
+        - name: backend
+          in: query
+          description: Only decisions that chose the backend with this ID.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Largest number of decisions to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Matching decisions, or an empty array.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Decision"
+              example:
+                - time: "2026-01-15T10:30:00.125Z"
+                  request_id: 5f2c9a7be01d4c3f8a6b7c8d9e0f1a2b
+                  method: GET
+                  host: app.example.local
+                  route: /api
+                  strategy: least-connections
+                  attempt: 1
+                  backend_id: backend-2
+                  outcome: responded
+                  status_code: 200
+                  latency_ms: 12.4
+                  candidates:
+                    - backend_id: backend-1
+                      score: 3
+                      probability: 0
+                      active_connections: 3
+                    - backend_id: backend-2
+                      score: 1
+                      probability: 1
+                      active_connections: 1
+                  excluded:
+                    - backend_id: backend-3
+                      reason: unhealthy
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     bearerAuth:
@@ -919,6 +992,96 @@ components:
           minimum: 0
           maximum: 65535
           description: Zero or omission preserves the current value.
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [time, request_id, method, host, strategy, attempt, outcome]
+      properties:
+        time:
+          type: string
+          format: date-time
+        request_id:
+          type: string
+          description: Value of `X-Request-ID`, shortened to 128 bytes.
+        method:
+          type: string
+        host:
+          type: string
+          description: Configured virtual-host domain.
+        route:
+          type: string
+          description: Configured path route that matched, if any.
+        strategy:
+          type: string
+          enum: [least-connections, adaptive]
+        attempt:
+          type: integer
+          format: int32
+          description: 1 for the first attempt and 2 for a retry.
+        backend_id:
+          type: string
+          description: Chosen backend. Missing if none was available.
+        outcome:
+          type: string
+          enum: [responded, timed_out, failed, client_gone, no_backend]
+          description: |
+            `responded` covers every status code, including 5xx.
+        status_code:
+          type: integer
+          format: int32
+        latency_ms:
+          type: number
+          description: Time until the backend's response headers arrived.
+        candidates:
+          type: array
+          description: Backends the strategy chose from, with the readings it used.
+          items:
+            $ref: "#/components/schemas/DecisionCandidate"
+        excluded:
+          type: array
+          description: Backends of the route that could not be chosen.
+          items:
+            $ref: "#/components/schemas/ExcludedBackend"
+    DecisionCandidate:
+      type: object
+      additionalProperties: false
+      required: [backend_id]
+      properties:
+        backend_id:
+          type: string
+        score:
+          type: number
+          description: |
+            For `least-connections`, active connections per unit of weight; the
+            lowest wins. For `adaptive`, the overall rating; higher is better.
+        probability:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Chance this backend had of being chosen.
+        active_connections:
+          type: integer
+          format: uint64
+        latency_ms:
+          type: number
+          description: Moving average.
+        error_rate:
+          type: number
+          description: Moving average from 0 to 1.
+        cpu_percent:
+          type: number
+        memory_percent:
+          type: number
+    ExcludedBackend:
+      type: object
+      additionalProperties: false
+      required: [backend_id, reason]
+      properties:
+        backend_id:
+          type: string
+        reason:
+          type: string
+          enum: [disabled, unhealthy, already_tried]
     LoadBalancerConfig:
       type: object
       additionalProperties: false
