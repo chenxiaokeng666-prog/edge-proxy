@@ -21,10 +21,16 @@ func NewLeastConnections(metrics *metrics.Metrics) *LeastConnections {
 }
 
 func (lc *LeastConnections) Next(backends []*config.BackendConfig) (*config.BackendConfig, error) {
+	backend, _, err := lc.NextExplained(backends)
+	return backend, err
+}
+
+func (lc *LeastConnections) NextExplained(backends []*config.BackendConfig) (*config.BackendConfig, []Candidate, error) {
 	if len(backends) == 0 {
-		return nil, ErrNoAvailableBackend
+		return nil, nil, ErrNoAvailableBackend
 	}
 
+	candidates := make([]Candidate, 0, len(backends))
 	var best *config.BackendConfig
 	var lowestLoad float64
 	var tiedWeight int64
@@ -38,7 +44,15 @@ func (lc *LeastConnections) Next(backends []*config.BackendConfig) (*config.Back
 		}
 
 		weight := max(int64(b.Weight), 1)
-		load := float64(atomic.LoadUint64(&bm.ActiveConnections)) / float64(weight)
+		connections := atomic.LoadUint64(&bm.ActiveConnections)
+		load := float64(connections) / float64(weight)
+		candidates = append(candidates, Candidate{
+			BackendID: b.Id,
+			Score:     load,
+			// Divided by the total weight of the tied backends below.
+			Probability: float64(weight),
+			Signals:     Signals{ActiveConnections: connections},
+		})
 		switch {
 		case best == nil || load < lowestLoad:
 			best, lowestLoad, tiedWeight = b, load, weight
@@ -53,7 +67,14 @@ func (lc *LeastConnections) Next(backends []*config.BackendConfig) (*config.Back
 	}
 
 	if best == nil {
-		return nil, ErrNoAvailableBackend
+		return nil, nil, ErrNoAvailableBackend
 	}
-	return best, nil
+	for i := range candidates {
+		if candidates[i].Score == lowestLoad {
+			candidates[i].Probability /= float64(tiedWeight)
+		} else {
+			candidates[i].Probability = 0
+		}
+	}
+	return best, candidates, nil
 }

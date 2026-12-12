@@ -84,6 +84,8 @@ Forwarding is deliberately hand-written instead of using `httputil.ReverseProxy`
 - Failures caused by the client (`errClientGone`) must not affect backend health, error rate or latency.
 - Upstream paths are built from the escaped path, so `%2F` survives.
 
+Every attempt to reach a backend is recorded in `Runtime.Decisions` (`internal/decision`) and served by `GET /api/decisions`. A strategy implements `lb.Explainer` to report the readings its choice was based on; do not read metrics again for the explanation, as they change constantly. Recorded decisions are shared with readers and must not be modified. Never record request paths, queries or headers other than the request ID.
+
 ### Adding or changing an admin endpoint
 
 The change crosses several layers: `admin.proto` → generated code → `internal/admin/grpc` → `Runtime` → `config.Service`, plus `internal/admin/handler` and route registration in `cmd/admin-api/main.go`.

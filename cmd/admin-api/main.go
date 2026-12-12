@@ -82,6 +82,9 @@ func main() {
 	mux.HandleFunc("GET /api/config/lb", handler.HandleLoadBalancerConfig(proxyClient))
 	mux.HandleFunc("PUT /api/config/lb", handler.HandleLoadBalancerConfig(proxyClient))
 
+	// Observability
+	mux.HandleFunc("GET /api/decisions", handler.HandleDecisionsList(proxyClient))
+
 	handlerWithAuth := admin.NewAuthMiddleware(authEnabled, adminToken, mux)
 	handlerWithCORS := corsMiddleware(handlerWithAuth)
 	handlerWithBodyLimit := http.MaxBytesHandler(handlerWithCORS, 1<<20)

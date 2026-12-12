@@ -837,6 +837,407 @@ func (x *LoadBalancerConfig) GetStrategy() string {
 	return ""
 }
 
+type GetDecisionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Configured domain. Empty matches every host.
+	Host string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// Chosen backend. Empty matches every decision.
+	BackendId string `protobuf:"bytes,2,opt,name=backend_id,json=backendId,proto3" json:"backend_id,omitempty"`
+	// 0 selects the default.
+	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDecisionsRequest) Reset() {
+	*x = GetDecisionsRequest{}
+	mi := &file_admin_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDecisionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDecisionsRequest) ProtoMessage() {}
+
+func (x *GetDecisionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDecisionsRequest.ProtoReflect.Descriptor instead.
+func (*GetDecisionsRequest) Descriptor() ([]byte, []int) {
+	return file_admin_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetDecisionsRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *GetDecisionsRequest) GetBackendId() string {
+	if x != nil {
+		return x.BackendId
+	}
+	return ""
+}
+
+func (x *GetDecisionsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type GetDecisionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first.
+	Decisions     []*Decision `protobuf:"bytes,1,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDecisionsResponse) Reset() {
+	*x = GetDecisionsResponse{}
+	mi := &file_admin_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDecisionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDecisionsResponse) ProtoMessage() {}
+
+func (x *GetDecisionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDecisionsResponse.ProtoReflect.Descriptor instead.
+func (*GetDecisionsResponse) Descriptor() ([]byte, []int) {
+	return file_admin_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetDecisionsResponse) GetDecisions() []*Decision {
+	if x != nil {
+		return x.Decisions
+	}
+	return nil
+}
+
+type Decision struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Time          string                 `protobuf:"bytes,1,opt,name=time,proto3" json:"time,omitempty"`
+	RequestId     string                 `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Method        string                 `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
+	Host          string                 `protobuf:"bytes,4,opt,name=host,proto3" json:"host,omitempty"`
+	Route         string                 `protobuf:"bytes,5,opt,name=route,proto3" json:"route,omitempty"`
+	Strategy      string                 `protobuf:"bytes,6,opt,name=strategy,proto3" json:"strategy,omitempty"`
+	Attempt       int32                  `protobuf:"varint,7,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	BackendId     string                 `protobuf:"bytes,8,opt,name=backend_id,json=backendId,proto3" json:"backend_id,omitempty"`
+	Outcome       string                 `protobuf:"bytes,9,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	StatusCode    int32                  `protobuf:"varint,10,opt,name=status_code,json=statusCode,proto3" json:"status_code,omitempty"`
+	LatencyMs     float64                `protobuf:"fixed64,11,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	Candidates    []*DecisionCandidate   `protobuf:"bytes,12,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	Excluded      []*ExcludedBackend     `protobuf:"bytes,13,rep,name=excluded,proto3" json:"excluded,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Decision) Reset() {
+	*x = Decision{}
+	mi := &file_admin_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Decision) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Decision) ProtoMessage() {}
+
+func (x *Decision) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Decision.ProtoReflect.Descriptor instead.
+func (*Decision) Descriptor() ([]byte, []int) {
+	return file_admin_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *Decision) GetTime() string {
+	if x != nil {
+		return x.Time
+	}
+	return ""
+}
+
+func (x *Decision) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *Decision) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+func (x *Decision) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *Decision) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *Decision) GetStrategy() string {
+	if x != nil {
+		return x.Strategy
+	}
+	return ""
+}
+
+func (x *Decision) GetAttempt() int32 {
+	if x != nil {
+		return x.Attempt
+	}
+	return 0
+}
+
+func (x *Decision) GetBackendId() string {
+	if x != nil {
+		return x.BackendId
+	}
+	return ""
+}
+
+func (x *Decision) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *Decision) GetStatusCode() int32 {
+	if x != nil {
+		return x.StatusCode
+	}
+	return 0
+}
+
+func (x *Decision) GetLatencyMs() float64 {
+	if x != nil {
+		return x.LatencyMs
+	}
+	return 0
+}
+
+func (x *Decision) GetCandidates() []*DecisionCandidate {
+	if x != nil {
+		return x.Candidates
+	}
+	return nil
+}
+
+func (x *Decision) GetExcluded() []*ExcludedBackend {
+	if x != nil {
+		return x.Excluded
+	}
+	return nil
+}
+
+// Fields are optional so that zero and "not used by the strategy" differ.
+type DecisionCandidate struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	BackendId         string                 `protobuf:"bytes,1,opt,name=backend_id,json=backendId,proto3" json:"backend_id,omitempty"`
+	Score             *float64               `protobuf:"fixed64,2,opt,name=score,proto3,oneof" json:"score,omitempty"`
+	Probability       *float64               `protobuf:"fixed64,3,opt,name=probability,proto3,oneof" json:"probability,omitempty"`
+	ActiveConnections *uint64                `protobuf:"varint,4,opt,name=active_connections,json=activeConnections,proto3,oneof" json:"active_connections,omitempty"`
+	LatencyMs         *float64               `protobuf:"fixed64,5,opt,name=latency_ms,json=latencyMs,proto3,oneof" json:"latency_ms,omitempty"`
+	ErrorRate         *float64               `protobuf:"fixed64,6,opt,name=error_rate,json=errorRate,proto3,oneof" json:"error_rate,omitempty"`
+	CpuPercent        *float64               `protobuf:"fixed64,7,opt,name=cpu_percent,json=cpuPercent,proto3,oneof" json:"cpu_percent,omitempty"`
+	MemoryPercent     *float64               `protobuf:"fixed64,8,opt,name=memory_percent,json=memoryPercent,proto3,oneof" json:"memory_percent,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *DecisionCandidate) Reset() {
+	*x = DecisionCandidate{}
+	mi := &file_admin_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecisionCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecisionCandidate) ProtoMessage() {}
+
+func (x *DecisionCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecisionCandidate.ProtoReflect.Descriptor instead.
+func (*DecisionCandidate) Descriptor() ([]byte, []int) {
+	return file_admin_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *DecisionCandidate) GetBackendId() string {
+	if x != nil {
+		return x.BackendId
+	}
+	return ""
+}
+
+func (x *DecisionCandidate) GetScore() float64 {
+	if x != nil && x.Score != nil {
+		return *x.Score
+	}
+	return 0
+}
+
+func (x *DecisionCandidate) GetProbability() float64 {
+	if x != nil && x.Probability != nil {
+		return *x.Probability
+	}
+	return 0
+}
+
+func (x *DecisionCandidate) GetActiveConnections() uint64 {
+	if x != nil && x.ActiveConnections != nil {
+		return *x.ActiveConnections
+	}
+	return 0
+}
+
+func (x *DecisionCandidate) GetLatencyMs() float64 {
+	if x != nil && x.LatencyMs != nil {
+		return *x.LatencyMs
+	}
+	return 0
+}
+
+func (x *DecisionCandidate) GetErrorRate() float64 {
+	if x != nil && x.ErrorRate != nil {
+		return *x.ErrorRate
+	}
+	return 0
+}
+
+func (x *DecisionCandidate) GetCpuPercent() float64 {
+	if x != nil && x.CpuPercent != nil {
+		return *x.CpuPercent
+	}
+	return 0
+}
+
+func (x *DecisionCandidate) GetMemoryPercent() float64 {
+	if x != nil && x.MemoryPercent != nil {
+		return *x.MemoryPercent
+	}
+	return 0
+}
+
+type ExcludedBackend struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BackendId     string                 `protobuf:"bytes,1,opt,name=backend_id,json=backendId,proto3" json:"backend_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExcludedBackend) Reset() {
+	*x = ExcludedBackend{}
+	mi := &file_admin_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExcludedBackend) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExcludedBackend) ProtoMessage() {}
+
+func (x *ExcludedBackend) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExcludedBackend.ProtoReflect.Descriptor instead.
+func (*ExcludedBackend) Descriptor() ([]byte, []int) {
+	return file_admin_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ExcludedBackend) GetBackendId() string {
+	if x != nil {
+		return x.BackendId
+	}
+	return ""
+}
+
+func (x *ExcludedBackend) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type SetVirtualHostSecurityPolicyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Domain        string                 `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
@@ -847,7 +1248,7 @@ type SetVirtualHostSecurityPolicyRequest struct {
 
 func (x *SetVirtualHostSecurityPolicyRequest) Reset() {
 	*x = SetVirtualHostSecurityPolicyRequest{}
-	mi := &file_admin_proto_msgTypes[12]
+	mi := &file_admin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -859,7 +1260,7 @@ func (x *SetVirtualHostSecurityPolicyRequest) String() string {
 func (*SetVirtualHostSecurityPolicyRequest) ProtoMessage() {}
 
 func (x *SetVirtualHostSecurityPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[12]
+	mi := &file_admin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -872,7 +1273,7 @@ func (x *SetVirtualHostSecurityPolicyRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use SetVirtualHostSecurityPolicyRequest.ProtoReflect.Descriptor instead.
 func (*SetVirtualHostSecurityPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{12}
+	return file_admin_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SetVirtualHostSecurityPolicyRequest) GetDomain() string {
@@ -898,7 +1299,7 @@ type UpsertPolicyRequest struct {
 
 func (x *UpsertPolicyRequest) Reset() {
 	*x = UpsertPolicyRequest{}
-	mi := &file_admin_proto_msgTypes[13]
+	mi := &file_admin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -910,7 +1311,7 @@ func (x *UpsertPolicyRequest) String() string {
 func (*UpsertPolicyRequest) ProtoMessage() {}
 
 func (x *UpsertPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[13]
+	mi := &file_admin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -923,7 +1324,7 @@ func (x *UpsertPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertPolicyRequest.ProtoReflect.Descriptor instead.
 func (*UpsertPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{13}
+	return file_admin_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpsertPolicyRequest) GetPolicy() *SecurityPolicy {
@@ -942,7 +1343,7 @@ type GetPoliciesResponse struct {
 
 func (x *GetPoliciesResponse) Reset() {
 	*x = GetPoliciesResponse{}
-	mi := &file_admin_proto_msgTypes[14]
+	mi := &file_admin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -954,7 +1355,7 @@ func (x *GetPoliciesResponse) String() string {
 func (*GetPoliciesResponse) ProtoMessage() {}
 
 func (x *GetPoliciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[14]
+	mi := &file_admin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -967,7 +1368,7 @@ func (x *GetPoliciesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPoliciesResponse.ProtoReflect.Descriptor instead.
 func (*GetPoliciesResponse) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{14}
+	return file_admin_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetPoliciesResponse) GetPolicies() []*SecurityPolicy {
@@ -987,7 +1388,7 @@ type SecurityPolicy struct {
 
 func (x *SecurityPolicy) Reset() {
 	*x = SecurityPolicy{}
-	mi := &file_admin_proto_msgTypes[15]
+	mi := &file_admin_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +1400,7 @@ func (x *SecurityPolicy) String() string {
 func (*SecurityPolicy) ProtoMessage() {}
 
 func (x *SecurityPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[15]
+	mi := &file_admin_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +1413,7 @@ func (x *SecurityPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityPolicy.ProtoReflect.Descriptor instead.
 func (*SecurityPolicy) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{15}
+	return file_admin_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SecurityPolicy) GetId() string {
@@ -1041,7 +1442,7 @@ type RateLimitingConfig struct {
 
 func (x *RateLimitingConfig) Reset() {
 	*x = RateLimitingConfig{}
-	mi := &file_admin_proto_msgTypes[16]
+	mi := &file_admin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +1454,7 @@ func (x *RateLimitingConfig) String() string {
 func (*RateLimitingConfig) ProtoMessage() {}
 
 func (x *RateLimitingConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[16]
+	mi := &file_admin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +1467,7 @@ func (x *RateLimitingConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateLimitingConfig.ProtoReflect.Descriptor instead.
 func (*RateLimitingConfig) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{16}
+	return file_admin_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RateLimitingConfig) GetEnabled() bool {
@@ -1106,7 +1507,7 @@ type GetVirtualHostsResponse struct {
 
 func (x *GetVirtualHostsResponse) Reset() {
 	*x = GetVirtualHostsResponse{}
-	mi := &file_admin_proto_msgTypes[17]
+	mi := &file_admin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1118,7 +1519,7 @@ func (x *GetVirtualHostsResponse) String() string {
 func (*GetVirtualHostsResponse) ProtoMessage() {}
 
 func (x *GetVirtualHostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[17]
+	mi := &file_admin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1131,7 +1532,7 @@ func (x *GetVirtualHostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVirtualHostsResponse.ProtoReflect.Descriptor instead.
 func (*GetVirtualHostsResponse) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{17}
+	return file_admin_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetVirtualHostsResponse) GetVirtualHosts() []*VirtualHost {
@@ -1150,7 +1551,7 @@ type GetVirtualHostRequest struct {
 
 func (x *GetVirtualHostRequest) Reset() {
 	*x = GetVirtualHostRequest{}
-	mi := &file_admin_proto_msgTypes[18]
+	mi := &file_admin_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +1563,7 @@ func (x *GetVirtualHostRequest) String() string {
 func (*GetVirtualHostRequest) ProtoMessage() {}
 
 func (x *GetVirtualHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[18]
+	mi := &file_admin_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +1576,7 @@ func (x *GetVirtualHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVirtualHostRequest.ProtoReflect.Descriptor instead.
 func (*GetVirtualHostRequest) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{18}
+	return file_admin_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetVirtualHostRequest) GetDomain() string {
@@ -1197,7 +1598,7 @@ type PathRoute struct {
 
 func (x *PathRoute) Reset() {
 	*x = PathRoute{}
-	mi := &file_admin_proto_msgTypes[19]
+	mi := &file_admin_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1209,7 +1610,7 @@ func (x *PathRoute) String() string {
 func (*PathRoute) ProtoMessage() {}
 
 func (x *PathRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[19]
+	mi := &file_admin_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1222,7 +1623,7 @@ func (x *PathRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PathRoute.ProtoReflect.Descriptor instead.
 func (*PathRoute) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{19}
+	return file_admin_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PathRoute) GetPath() string {
@@ -1265,7 +1666,7 @@ type VirtualHost struct {
 
 func (x *VirtualHost) Reset() {
 	*x = VirtualHost{}
-	mi := &file_admin_proto_msgTypes[20]
+	mi := &file_admin_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1277,7 +1678,7 @@ func (x *VirtualHost) String() string {
 func (*VirtualHost) ProtoMessage() {}
 
 func (x *VirtualHost) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[20]
+	mi := &file_admin_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1290,7 +1691,7 @@ func (x *VirtualHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VirtualHost.ProtoReflect.Descriptor instead.
 func (*VirtualHost) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{20}
+	return file_admin_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *VirtualHost) GetDomain() string {
@@ -1332,7 +1733,7 @@ type VirtualHostSecurityResponse struct {
 
 func (x *VirtualHostSecurityResponse) Reset() {
 	*x = VirtualHostSecurityResponse{}
-	mi := &file_admin_proto_msgTypes[21]
+	mi := &file_admin_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1344,7 +1745,7 @@ func (x *VirtualHostSecurityResponse) String() string {
 func (*VirtualHostSecurityResponse) ProtoMessage() {}
 
 func (x *VirtualHostSecurityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[21]
+	mi := &file_admin_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1357,7 +1758,7 @@ func (x *VirtualHostSecurityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VirtualHostSecurityResponse.ProtoReflect.Descriptor instead.
 func (*VirtualHostSecurityResponse) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{21}
+	return file_admin_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *VirtualHostSecurityResponse) GetDomain() string {
@@ -1390,7 +1791,7 @@ type AddVirtualHostRequest struct {
 
 func (x *AddVirtualHostRequest) Reset() {
 	*x = AddVirtualHostRequest{}
-	mi := &file_admin_proto_msgTypes[22]
+	mi := &file_admin_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1402,7 +1803,7 @@ func (x *AddVirtualHostRequest) String() string {
 func (*AddVirtualHostRequest) ProtoMessage() {}
 
 func (x *AddVirtualHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[22]
+	mi := &file_admin_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1415,7 +1816,7 @@ func (x *AddVirtualHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVirtualHostRequest.ProtoReflect.Descriptor instead.
 func (*AddVirtualHostRequest) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{22}
+	return file_admin_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *AddVirtualHostRequest) GetVirtualHost() *VirtualHost {
@@ -1434,7 +1835,7 @@ type RemoveVirtualHostRequest struct {
 
 func (x *RemoveVirtualHostRequest) Reset() {
 	*x = RemoveVirtualHostRequest{}
-	mi := &file_admin_proto_msgTypes[23]
+	mi := &file_admin_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1446,7 +1847,7 @@ func (x *RemoveVirtualHostRequest) String() string {
 func (*RemoveVirtualHostRequest) ProtoMessage() {}
 
 func (x *RemoveVirtualHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[23]
+	mi := &file_admin_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1459,7 +1860,7 @@ func (x *RemoveVirtualHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveVirtualHostRequest.ProtoReflect.Descriptor instead.
 func (*RemoveVirtualHostRequest) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{23}
+	return file_admin_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RemoveVirtualHostRequest) GetDomain() string {
@@ -1479,7 +1880,7 @@ type UpdateVirtualHostRequest struct {
 
 func (x *UpdateVirtualHostRequest) Reset() {
 	*x = UpdateVirtualHostRequest{}
-	mi := &file_admin_proto_msgTypes[24]
+	mi := &file_admin_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1491,7 +1892,7 @@ func (x *UpdateVirtualHostRequest) String() string {
 func (*UpdateVirtualHostRequest) ProtoMessage() {}
 
 func (x *UpdateVirtualHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_proto_msgTypes[24]
+	mi := &file_admin_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1504,7 +1905,7 @@ func (x *UpdateVirtualHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateVirtualHostRequest.ProtoReflect.Descriptor instead.
 func (*UpdateVirtualHostRequest) Descriptor() ([]byte, []int) {
-	return file_admin_proto_rawDescGZIP(), []int{24}
+	return file_admin_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateVirtualHostRequest) GetDomain() string {
@@ -1619,7 +2020,59 @@ const file_admin_proto_rawDesc = "" +
 	"proxy_port\x18\x01 \x01(\x05R\tproxyPort\x12&\n" +
 	"\x0fadmin_grpc_port\x18\x02 \x01(\x05R\radminGrpcPort\"0\n" +
 	"\x12LoadBalancerConfig\x12\x1a\n" +
-	"\bstrategy\x18\x01 \x01(\tR\bstrategy\"Z\n" +
+	"\bstrategy\x18\x01 \x01(\tR\bstrategy\"^\n" +
+	"\x13GetDecisionsRequest\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x12\x1d\n" +
+	"\n" +
+	"backend_id\x18\x02 \x01(\tR\tbackendId\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"E\n" +
+	"\x14GetDecisionsResponse\x12-\n" +
+	"\tdecisions\x18\x01 \x03(\v2\x0f.admin.DecisionR\tdecisions\"\x9c\x03\n" +
+	"\bDecision\x12\x12\n" +
+	"\x04time\x18\x01 \x01(\tR\x04time\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\x12\x16\n" +
+	"\x06method\x18\x03 \x01(\tR\x06method\x12\x12\n" +
+	"\x04host\x18\x04 \x01(\tR\x04host\x12\x14\n" +
+	"\x05route\x18\x05 \x01(\tR\x05route\x12\x1a\n" +
+	"\bstrategy\x18\x06 \x01(\tR\bstrategy\x12\x18\n" +
+	"\aattempt\x18\a \x01(\x05R\aattempt\x12\x1d\n" +
+	"\n" +
+	"backend_id\x18\b \x01(\tR\tbackendId\x12\x18\n" +
+	"\aoutcome\x18\t \x01(\tR\aoutcome\x12\x1f\n" +
+	"\vstatus_code\x18\n" +
+	" \x01(\x05R\n" +
+	"statusCode\x12\x1d\n" +
+	"\n" +
+	"latency_ms\x18\v \x01(\x01R\tlatencyMs\x128\n" +
+	"\n" +
+	"candidates\x18\f \x03(\v2\x18.admin.DecisionCandidateR\n" +
+	"candidates\x122\n" +
+	"\bexcluded\x18\r \x03(\v2\x16.admin.ExcludedBackendR\bexcluded\"\xb4\x03\n" +
+	"\x11DecisionCandidate\x12\x1d\n" +
+	"\n" +
+	"backend_id\x18\x01 \x01(\tR\tbackendId\x12\x19\n" +
+	"\x05score\x18\x02 \x01(\x01H\x00R\x05score\x88\x01\x01\x12%\n" +
+	"\vprobability\x18\x03 \x01(\x01H\x01R\vprobability\x88\x01\x01\x122\n" +
+	"\x12active_connections\x18\x04 \x01(\x04H\x02R\x11activeConnections\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"latency_ms\x18\x05 \x01(\x01H\x03R\tlatencyMs\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"error_rate\x18\x06 \x01(\x01H\x04R\terrorRate\x88\x01\x01\x12$\n" +
+	"\vcpu_percent\x18\a \x01(\x01H\x05R\n" +
+	"cpuPercent\x88\x01\x01\x12*\n" +
+	"\x0ememory_percent\x18\b \x01(\x01H\x06R\rmemoryPercent\x88\x01\x01B\b\n" +
+	"\x06_scoreB\x0e\n" +
+	"\f_probabilityB\x15\n" +
+	"\x13_active_connectionsB\r\n" +
+	"\v_latency_msB\r\n" +
+	"\v_error_rateB\x0e\n" +
+	"\f_cpu_percentB\x11\n" +
+	"\x0f_memory_percent\"H\n" +
+	"\x0fExcludedBackend\x12\x1d\n" +
+	"\n" +
+	"backend_id\x18\x01 \x01(\tR\tbackendId\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"Z\n" +
 	"#SetVirtualHostSecurityPolicyRequest\x12\x16\n" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x1b\n" +
 	"\tpolicy_id\x18\x02 \x01(\tR\bpolicyId\"D\n" +
@@ -1663,7 +2116,7 @@ const file_admin_proto_rawDesc = "" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\"i\n" +
 	"\x18UpdateVirtualHostRequest\x12\x16\n" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\x125\n" +
-	"\fvirtual_host\x18\x02 \x01(\v2\x12.admin.VirtualHostR\vvirtualHost2\x8f\n" +
+	"\fvirtual_host\x18\x02 \x01(\v2\x12.admin.VirtualHostR\vvirtualHost2\xd8\n" +
 	"\n" +
 	"\n" +
 	"ProxyAdmin\x127\n" +
@@ -1684,7 +2137,8 @@ const file_admin_proto_rawDesc = "" +
 	"\x0fGetServerConfig\x12\f.admin.Empty\x1a\x13.admin.ServerConfig\x12<\n" +
 	"\x0fSetServerConfig\x12\x13.admin.ServerConfig\x1a\x14.admin.BasicResponse\x12:\n" +
 	"\x0fGetLoadBalancer\x12\f.admin.Empty\x1a\x19.admin.LoadBalancerConfig\x12B\n" +
-	"\x0fSetLoadBalancer\x12\x19.admin.LoadBalancerConfig\x1a\x14.admin.BasicResponse\x127\n" +
+	"\x0fSetLoadBalancer\x12\x19.admin.LoadBalancerConfig\x1a\x14.admin.BasicResponse\x12G\n" +
+	"\fGetDecisions\x12\x1a.admin.GetDecisionsRequest\x1a\x1b.admin.GetDecisionsResponse\x127\n" +
 	"\vGetPolicies\x12\f.admin.Empty\x1a\x1a.admin.GetPoliciesResponse\x12@\n" +
 	"\fUpsertPolicy\x12\x1a.admin.UpsertPolicyRequest\x1a\x14.admin.BasicResponse\x122\n" +
 	"\n" +
@@ -1702,7 +2156,7 @@ func file_admin_proto_rawDescGZIP() []byte {
 	return file_admin_proto_rawDescData
 }
 
-var file_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_admin_proto_goTypes = []any{
 	(*Empty)(nil),                               // 0: admin.Empty
 	(*BasicResponse)(nil),                       // 1: admin.BasicResponse
@@ -1716,91 +2170,101 @@ var file_admin_proto_goTypes = []any{
 	(*MetricsResponse)(nil),                     // 9: admin.MetricsResponse
 	(*ServerConfig)(nil),                        // 10: admin.ServerConfig
 	(*LoadBalancerConfig)(nil),                  // 11: admin.LoadBalancerConfig
-	(*SetVirtualHostSecurityPolicyRequest)(nil), // 12: admin.SetVirtualHostSecurityPolicyRequest
-	(*UpsertPolicyRequest)(nil),                 // 13: admin.UpsertPolicyRequest
-	(*GetPoliciesResponse)(nil),                 // 14: admin.GetPoliciesResponse
-	(*SecurityPolicy)(nil),                      // 15: admin.SecurityPolicy
-	(*RateLimitingConfig)(nil),                  // 16: admin.RateLimitingConfig
-	(*GetVirtualHostsResponse)(nil),             // 17: admin.GetVirtualHostsResponse
-	(*GetVirtualHostRequest)(nil),               // 18: admin.GetVirtualHostRequest
-	(*PathRoute)(nil),                           // 19: admin.PathRoute
-	(*VirtualHost)(nil),                         // 20: admin.VirtualHost
-	(*VirtualHostSecurityResponse)(nil),         // 21: admin.VirtualHostSecurityResponse
-	(*AddVirtualHostRequest)(nil),               // 22: admin.AddVirtualHostRequest
-	(*RemoveVirtualHostRequest)(nil),            // 23: admin.RemoveVirtualHostRequest
-	(*UpdateVirtualHostRequest)(nil),            // 24: admin.UpdateVirtualHostRequest
-	nil,                                         // 25: admin.MetricsResponse.RequestsPerBackendEntry
-	nil,                                         // 26: admin.MetricsResponse.FailedPerBackendEntry
-	nil,                                         // 27: admin.MetricsResponse.AvgLatencyPerBackendEntry
-	nil,                                         // 28: admin.MetricsResponse.ActiveConnectionsEntry
-	nil,                                         // 29: admin.MetricsResponse.TimeoutsPerBackendEntry
-	nil,                                         // 30: admin.MetricsResponse.HealthChecksPerBackendEntry
-	nil,                                         // 31: admin.MetricsResponse.FailedHealthChecksEntry
-	nil,                                         // 32: admin.MetricsResponse.StatusCodesEntry
-	nil,                                         // 33: admin.MetricsResponse.MethodsCountEntry
+	(*GetDecisionsRequest)(nil),                 // 12: admin.GetDecisionsRequest
+	(*GetDecisionsResponse)(nil),                // 13: admin.GetDecisionsResponse
+	(*Decision)(nil),                            // 14: admin.Decision
+	(*DecisionCandidate)(nil),                   // 15: admin.DecisionCandidate
+	(*ExcludedBackend)(nil),                     // 16: admin.ExcludedBackend
+	(*SetVirtualHostSecurityPolicyRequest)(nil), // 17: admin.SetVirtualHostSecurityPolicyRequest
+	(*UpsertPolicyRequest)(nil),                 // 18: admin.UpsertPolicyRequest
+	(*GetPoliciesResponse)(nil),                 // 19: admin.GetPoliciesResponse
+	(*SecurityPolicy)(nil),                      // 20: admin.SecurityPolicy
+	(*RateLimitingConfig)(nil),                  // 21: admin.RateLimitingConfig
+	(*GetVirtualHostsResponse)(nil),             // 22: admin.GetVirtualHostsResponse
+	(*GetVirtualHostRequest)(nil),               // 23: admin.GetVirtualHostRequest
+	(*PathRoute)(nil),                           // 24: admin.PathRoute
+	(*VirtualHost)(nil),                         // 25: admin.VirtualHost
+	(*VirtualHostSecurityResponse)(nil),         // 26: admin.VirtualHostSecurityResponse
+	(*AddVirtualHostRequest)(nil),               // 27: admin.AddVirtualHostRequest
+	(*RemoveVirtualHostRequest)(nil),            // 28: admin.RemoveVirtualHostRequest
+	(*UpdateVirtualHostRequest)(nil),            // 29: admin.UpdateVirtualHostRequest
+	nil,                                         // 30: admin.MetricsResponse.RequestsPerBackendEntry
+	nil,                                         // 31: admin.MetricsResponse.FailedPerBackendEntry
+	nil,                                         // 32: admin.MetricsResponse.AvgLatencyPerBackendEntry
+	nil,                                         // 33: admin.MetricsResponse.ActiveConnectionsEntry
+	nil,                                         // 34: admin.MetricsResponse.TimeoutsPerBackendEntry
+	nil,                                         // 35: admin.MetricsResponse.HealthChecksPerBackendEntry
+	nil,                                         // 36: admin.MetricsResponse.FailedHealthChecksEntry
+	nil,                                         // 37: admin.MetricsResponse.StatusCodesEntry
+	nil,                                         // 38: admin.MetricsResponse.MethodsCountEntry
 }
 var file_admin_proto_depIdxs = []int32{
 	3,  // 0: admin.GetBackendsResponse.backends:type_name -> admin.BackendResponse
-	25, // 1: admin.MetricsResponse.requests_per_backend:type_name -> admin.MetricsResponse.RequestsPerBackendEntry
-	26, // 2: admin.MetricsResponse.failed_per_backend:type_name -> admin.MetricsResponse.FailedPerBackendEntry
-	27, // 3: admin.MetricsResponse.avg_latency_per_backend:type_name -> admin.MetricsResponse.AvgLatencyPerBackendEntry
-	28, // 4: admin.MetricsResponse.active_connections:type_name -> admin.MetricsResponse.ActiveConnectionsEntry
-	29, // 5: admin.MetricsResponse.timeouts_per_backend:type_name -> admin.MetricsResponse.TimeoutsPerBackendEntry
-	30, // 6: admin.MetricsResponse.health_checks_per_backend:type_name -> admin.MetricsResponse.HealthChecksPerBackendEntry
-	31, // 7: admin.MetricsResponse.failed_health_checks:type_name -> admin.MetricsResponse.FailedHealthChecksEntry
-	32, // 8: admin.MetricsResponse.status_codes:type_name -> admin.MetricsResponse.StatusCodesEntry
-	33, // 9: admin.MetricsResponse.methods_count:type_name -> admin.MetricsResponse.MethodsCountEntry
-	15, // 10: admin.UpsertPolicyRequest.policy:type_name -> admin.SecurityPolicy
-	15, // 11: admin.GetPoliciesResponse.policies:type_name -> admin.SecurityPolicy
-	16, // 12: admin.SecurityPolicy.rate_limiting:type_name -> admin.RateLimitingConfig
-	20, // 13: admin.GetVirtualHostsResponse.virtual_hosts:type_name -> admin.VirtualHost
-	19, // 14: admin.VirtualHost.path_routes:type_name -> admin.PathRoute
-	15, // 15: admin.VirtualHostSecurityResponse.policy:type_name -> admin.SecurityPolicy
-	20, // 16: admin.AddVirtualHostRequest.virtual_host:type_name -> admin.VirtualHost
-	20, // 17: admin.UpdateVirtualHostRequest.virtual_host:type_name -> admin.VirtualHost
-	0,  // 18: admin.ProxyAdmin.GetBackends:input_type -> admin.Empty
-	5,  // 19: admin.ProxyAdmin.GetBackend:input_type -> admin.GetBackendRequest
-	6,  // 20: admin.ProxyAdmin.AddBackend:input_type -> admin.AddBackendRequest
-	7,  // 21: admin.ProxyAdmin.RemoveBackend:input_type -> admin.RemoveBackendRequest
-	8,  // 22: admin.ProxyAdmin.UpdateBackend:input_type -> admin.UpdateBackendRequest
-	0,  // 23: admin.ProxyAdmin.GetVirtualHosts:input_type -> admin.Empty
-	18, // 24: admin.ProxyAdmin.GetVirtualHost:input_type -> admin.GetVirtualHostRequest
-	18, // 25: admin.ProxyAdmin.GetVirtualHostSecurity:input_type -> admin.GetVirtualHostRequest
-	12, // 26: admin.ProxyAdmin.SetVirtualHostSecurityPolicy:input_type -> admin.SetVirtualHostSecurityPolicyRequest
-	22, // 27: admin.ProxyAdmin.AddVirtualHost:input_type -> admin.AddVirtualHostRequest
-	23, // 28: admin.ProxyAdmin.RemoveVirtualHost:input_type -> admin.RemoveVirtualHostRequest
-	24, // 29: admin.ProxyAdmin.UpdateVirtualHost:input_type -> admin.UpdateVirtualHostRequest
-	0,  // 30: admin.ProxyAdmin.GetServerConfig:input_type -> admin.Empty
-	10, // 31: admin.ProxyAdmin.SetServerConfig:input_type -> admin.ServerConfig
-	0,  // 32: admin.ProxyAdmin.GetLoadBalancer:input_type -> admin.Empty
-	11, // 33: admin.ProxyAdmin.SetLoadBalancer:input_type -> admin.LoadBalancerConfig
-	0,  // 34: admin.ProxyAdmin.GetPolicies:input_type -> admin.Empty
-	13, // 35: admin.ProxyAdmin.UpsertPolicy:input_type -> admin.UpsertPolicyRequest
-	0,  // 36: admin.ProxyAdmin.GetMetrics:input_type -> admin.Empty
-	4,  // 37: admin.ProxyAdmin.GetBackends:output_type -> admin.GetBackendsResponse
-	3,  // 38: admin.ProxyAdmin.GetBackend:output_type -> admin.BackendResponse
-	1,  // 39: admin.ProxyAdmin.AddBackend:output_type -> admin.BasicResponse
-	1,  // 40: admin.ProxyAdmin.RemoveBackend:output_type -> admin.BasicResponse
-	1,  // 41: admin.ProxyAdmin.UpdateBackend:output_type -> admin.BasicResponse
-	17, // 42: admin.ProxyAdmin.GetVirtualHosts:output_type -> admin.GetVirtualHostsResponse
-	20, // 43: admin.ProxyAdmin.GetVirtualHost:output_type -> admin.VirtualHost
-	21, // 44: admin.ProxyAdmin.GetVirtualHostSecurity:output_type -> admin.VirtualHostSecurityResponse
-	1,  // 45: admin.ProxyAdmin.SetVirtualHostSecurityPolicy:output_type -> admin.BasicResponse
-	1,  // 46: admin.ProxyAdmin.AddVirtualHost:output_type -> admin.BasicResponse
-	1,  // 47: admin.ProxyAdmin.RemoveVirtualHost:output_type -> admin.BasicResponse
-	1,  // 48: admin.ProxyAdmin.UpdateVirtualHost:output_type -> admin.BasicResponse
-	10, // 49: admin.ProxyAdmin.GetServerConfig:output_type -> admin.ServerConfig
-	1,  // 50: admin.ProxyAdmin.SetServerConfig:output_type -> admin.BasicResponse
-	11, // 51: admin.ProxyAdmin.GetLoadBalancer:output_type -> admin.LoadBalancerConfig
-	1,  // 52: admin.ProxyAdmin.SetLoadBalancer:output_type -> admin.BasicResponse
-	14, // 53: admin.ProxyAdmin.GetPolicies:output_type -> admin.GetPoliciesResponse
-	1,  // 54: admin.ProxyAdmin.UpsertPolicy:output_type -> admin.BasicResponse
-	9,  // 55: admin.ProxyAdmin.GetMetrics:output_type -> admin.MetricsResponse
-	37, // [37:56] is the sub-list for method output_type
-	18, // [18:37] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	30, // 1: admin.MetricsResponse.requests_per_backend:type_name -> admin.MetricsResponse.RequestsPerBackendEntry
+	31, // 2: admin.MetricsResponse.failed_per_backend:type_name -> admin.MetricsResponse.FailedPerBackendEntry
+	32, // 3: admin.MetricsResponse.avg_latency_per_backend:type_name -> admin.MetricsResponse.AvgLatencyPerBackendEntry
+	33, // 4: admin.MetricsResponse.active_connections:type_name -> admin.MetricsResponse.ActiveConnectionsEntry
+	34, // 5: admin.MetricsResponse.timeouts_per_backend:type_name -> admin.MetricsResponse.TimeoutsPerBackendEntry
+	35, // 6: admin.MetricsResponse.health_checks_per_backend:type_name -> admin.MetricsResponse.HealthChecksPerBackendEntry
+	36, // 7: admin.MetricsResponse.failed_health_checks:type_name -> admin.MetricsResponse.FailedHealthChecksEntry
+	37, // 8: admin.MetricsResponse.status_codes:type_name -> admin.MetricsResponse.StatusCodesEntry
+	38, // 9: admin.MetricsResponse.methods_count:type_name -> admin.MetricsResponse.MethodsCountEntry
+	14, // 10: admin.GetDecisionsResponse.decisions:type_name -> admin.Decision
+	15, // 11: admin.Decision.candidates:type_name -> admin.DecisionCandidate
+	16, // 12: admin.Decision.excluded:type_name -> admin.ExcludedBackend
+	20, // 13: admin.UpsertPolicyRequest.policy:type_name -> admin.SecurityPolicy
+	20, // 14: admin.GetPoliciesResponse.policies:type_name -> admin.SecurityPolicy
+	21, // 15: admin.SecurityPolicy.rate_limiting:type_name -> admin.RateLimitingConfig
+	25, // 16: admin.GetVirtualHostsResponse.virtual_hosts:type_name -> admin.VirtualHost
+	24, // 17: admin.VirtualHost.path_routes:type_name -> admin.PathRoute
+	20, // 18: admin.VirtualHostSecurityResponse.policy:type_name -> admin.SecurityPolicy
+	25, // 19: admin.AddVirtualHostRequest.virtual_host:type_name -> admin.VirtualHost
+	25, // 20: admin.UpdateVirtualHostRequest.virtual_host:type_name -> admin.VirtualHost
+	0,  // 21: admin.ProxyAdmin.GetBackends:input_type -> admin.Empty
+	5,  // 22: admin.ProxyAdmin.GetBackend:input_type -> admin.GetBackendRequest
+	6,  // 23: admin.ProxyAdmin.AddBackend:input_type -> admin.AddBackendRequest
+	7,  // 24: admin.ProxyAdmin.RemoveBackend:input_type -> admin.RemoveBackendRequest
+	8,  // 25: admin.ProxyAdmin.UpdateBackend:input_type -> admin.UpdateBackendRequest
+	0,  // 26: admin.ProxyAdmin.GetVirtualHosts:input_type -> admin.Empty
+	23, // 27: admin.ProxyAdmin.GetVirtualHost:input_type -> admin.GetVirtualHostRequest
+	23, // 28: admin.ProxyAdmin.GetVirtualHostSecurity:input_type -> admin.GetVirtualHostRequest
+	17, // 29: admin.ProxyAdmin.SetVirtualHostSecurityPolicy:input_type -> admin.SetVirtualHostSecurityPolicyRequest
+	27, // 30: admin.ProxyAdmin.AddVirtualHost:input_type -> admin.AddVirtualHostRequest
+	28, // 31: admin.ProxyAdmin.RemoveVirtualHost:input_type -> admin.RemoveVirtualHostRequest
+	29, // 32: admin.ProxyAdmin.UpdateVirtualHost:input_type -> admin.UpdateVirtualHostRequest
+	0,  // 33: admin.ProxyAdmin.GetServerConfig:input_type -> admin.Empty
+	10, // 34: admin.ProxyAdmin.SetServerConfig:input_type -> admin.ServerConfig
+	0,  // 35: admin.ProxyAdmin.GetLoadBalancer:input_type -> admin.Empty
+	11, // 36: admin.ProxyAdmin.SetLoadBalancer:input_type -> admin.LoadBalancerConfig
+	12, // 37: admin.ProxyAdmin.GetDecisions:input_type -> admin.GetDecisionsRequest
+	0,  // 38: admin.ProxyAdmin.GetPolicies:input_type -> admin.Empty
+	18, // 39: admin.ProxyAdmin.UpsertPolicy:input_type -> admin.UpsertPolicyRequest
+	0,  // 40: admin.ProxyAdmin.GetMetrics:input_type -> admin.Empty
+	4,  // 41: admin.ProxyAdmin.GetBackends:output_type -> admin.GetBackendsResponse
+	3,  // 42: admin.ProxyAdmin.GetBackend:output_type -> admin.BackendResponse
+	1,  // 43: admin.ProxyAdmin.AddBackend:output_type -> admin.BasicResponse
+	1,  // 44: admin.ProxyAdmin.RemoveBackend:output_type -> admin.BasicResponse
+	1,  // 45: admin.ProxyAdmin.UpdateBackend:output_type -> admin.BasicResponse
+	22, // 46: admin.ProxyAdmin.GetVirtualHosts:output_type -> admin.GetVirtualHostsResponse
+	25, // 47: admin.ProxyAdmin.GetVirtualHost:output_type -> admin.VirtualHost
+	26, // 48: admin.ProxyAdmin.GetVirtualHostSecurity:output_type -> admin.VirtualHostSecurityResponse
+	1,  // 49: admin.ProxyAdmin.SetVirtualHostSecurityPolicy:output_type -> admin.BasicResponse
+	1,  // 50: admin.ProxyAdmin.AddVirtualHost:output_type -> admin.BasicResponse
+	1,  // 51: admin.ProxyAdmin.RemoveVirtualHost:output_type -> admin.BasicResponse
+	1,  // 52: admin.ProxyAdmin.UpdateVirtualHost:output_type -> admin.BasicResponse
+	10, // 53: admin.ProxyAdmin.GetServerConfig:output_type -> admin.ServerConfig
+	1,  // 54: admin.ProxyAdmin.SetServerConfig:output_type -> admin.BasicResponse
+	11, // 55: admin.ProxyAdmin.GetLoadBalancer:output_type -> admin.LoadBalancerConfig
+	1,  // 56: admin.ProxyAdmin.SetLoadBalancer:output_type -> admin.BasicResponse
+	13, // 57: admin.ProxyAdmin.GetDecisions:output_type -> admin.GetDecisionsResponse
+	19, // 58: admin.ProxyAdmin.GetPolicies:output_type -> admin.GetPoliciesResponse
+	1,  // 59: admin.ProxyAdmin.UpsertPolicy:output_type -> admin.BasicResponse
+	9,  // 60: admin.ProxyAdmin.GetMetrics:output_type -> admin.MetricsResponse
+	41, // [41:61] is the sub-list for method output_type
+	21, // [21:41] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_admin_proto_init() }
@@ -1808,13 +2272,14 @@ func file_admin_proto_init() {
 	if File_admin_proto != nil {
 		return
 	}
+	file_admin_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_proto_rawDesc), len(file_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   34,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
