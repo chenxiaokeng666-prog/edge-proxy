@@ -46,16 +46,41 @@ func NewMetrics() *Metrics {
 	return m
 }
 
+// RecordRequestEnd records a finished client request together with the backend
+// that produced its final result.
 func (m *Metrics) RecordRequestEnd(url string, latencyMs float64, isError bool, code int32) {
-	atomic.AddUint64(&m.TotalRequests, 1)
+	m.recordRequest(isError)
 	atomic.AddUint64(&m.TotalLatencyMs, uint64(latencyMs))
-	atomic.AddUint64(&m.MinuteRequests, 1)
+	m.RecordBackendResult(url, latencyMs, isError, code)
+}
 
+// RecordRejectedRequest records a request the proxy refused without contacting a
+// backend.
+func (m *Metrics) RecordRejectedRequest() {
+	m.recordRequest(true)
+}
+
+// RecordRequestCanceled records a request abandoned by the client. It says
+// nothing about the backend, so latency and error rate stay untouched.
+func (m *Metrics) RecordRequestCanceled(url string) {
+	m.recordRequest(false)
+	if bm := m.Backends.Get(url); bm != nil {
+		atomic.AddUint64(&bm.Requests, 1)
+	}
+}
+
+func (m *Metrics) recordRequest(isError bool) {
+	atomic.AddUint64(&m.TotalRequests, 1)
+	atomic.AddUint64(&m.MinuteRequests, 1)
 	if isError {
 		atomic.AddUint64(&m.FailedRequests, 1)
 		atomic.AddUint64(&m.MinuteErrors, 1)
 	}
+}
 
+// RecordBackendResult records one attempt against a backend without counting a
+// client request. One request can make several attempts.
+func (m *Metrics) RecordBackendResult(url string, latencyMs float64, isError bool, code int32) {
 	if bm := m.Backends.Get(url); bm != nil {
 		atomic.AddUint64(&bm.Requests, 1)
 		if isError {

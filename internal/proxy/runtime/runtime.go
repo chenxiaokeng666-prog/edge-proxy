@@ -344,10 +344,9 @@ func buildHTTPClient(snapshot *config.Snapshot) *http.Client {
 		}).DialContext,
 	}
 
-	return &http.Client{
-		Transport: transport,
-		Timeout:   time.Duration(t.ResponseTimeoutMs) * time.Millisecond,
-	}
+	// No Timeout here: it would cover the whole body and cut off long downloads.
+	// The proxy handler enforces the response timeout on each wait instead.
+	return &http.Client{Transport: transport}
 }
 
 func (rt *Runtime) applyUpdate(mutate func() error) error {
@@ -541,18 +540,8 @@ func (rt *Runtime) RemoveVirtualHost(domain string) error {
 }
 
 func (rt *Runtime) GetSecurityConfigHost(host string) view.SecurityConfigResponse {
-	if idx := len(host); idx > 0 {
-		for i, c := range host {
-			if c == ':' {
-				host = host[:i]
-				break
-			}
-		}
-		_ = idx
-	}
-
 	snapshot := rt.State().Snapshot
-	vhost := snapshot.VHostsByDomain[host]
+	vhost := snapshot.VirtualHostForHost(host)
 	if vhost == nil {
 		return view.SecurityConfigResponse{}
 	}

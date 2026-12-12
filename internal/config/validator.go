@@ -151,10 +151,11 @@ func (v DefaultValidator) Validate(cfg *FullConfig) error {
 		if vhost.Domain == "" {
 			return fmt.Errorf("virtual host domain cannot be empty")
 		}
-		if _, exists := domains[vhost.Domain]; exists {
+		domainKey := strings.ToLower(vhost.Domain)
+		if _, exists := domains[domainKey]; exists {
 			return fmt.Errorf("duplicate virtual host domain: %s", vhost.Domain)
 		}
-		domains[vhost.Domain] = struct{}{}
+		domains[domainKey] = struct{}{}
 
 		if len(vhost.BackendIDs) == 0 && len(vhost.PathRoutes) == 0 {
 			return fmt.Errorf("virtual host %s must define backends or path routes", vhost.Domain)

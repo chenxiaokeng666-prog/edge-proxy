@@ -20,6 +20,7 @@ type BackendMetrics struct {
 	LatencyEWMABits   uint64
 	ErrorRateEWMABits uint64
 
+	// Resource usage as reported by the backend, on a 0-100 scale.
 	CpuPercentBits    uint64
 	MemoryPercentBits uint64
 
