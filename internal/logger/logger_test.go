@@ -79,3 +79,28 @@ func TestSynchronousLoggerReportsWriterFailure(t *testing.T) {
 		t.Fatalf("diagnostic output %q does not contain %q", got, writeErr)
 	}
 }
+
+func TestAsyncLoggerWritesQueuedEntriesOnShutdown(t *testing.T) {
+	const entries = 500
+	var output bytes.Buffer
+	logger := &AsyncLogger{
+		writer:    &output,
+		entryChan: make(chan LogEntry, entries),
+		done:      make(chan struct{}),
+	}
+	logger.configPtr.Store(&config.LoggingConfig{Enabled: true, Async: true})
+
+	for range entries + 3 {
+		logger.logInternal(LevelInfo, "queued", nil)
+	}
+	close(logger.done)
+	logger.wg.Add(1)
+	logger.process()
+
+	if got := strings.Count(output.String(), "queued"); got != entries {
+		t.Errorf("wrote %d queued entries, want %d", got, entries)
+	}
+	if !strings.Contains(output.String(), "3 log entries dropped") {
+		t.Error("dropped entries were not reported")
+	}
+}
