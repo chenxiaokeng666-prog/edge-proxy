@@ -141,7 +141,7 @@ Important fields:
 | --- | --- |
 | `server.proxy_port` | Public proxy HTTP port |
 | `server.admin_grpc_port` | Persisted admin gRPC port setting; the listener currently uses `ADMIN_GRPC_ADDR` |
-| `load_balancing.strategy` | Load-balancing strategy: `least-connections` or experimental `adaptive` |
+| `load_balancing.strategy` | Load-balancing strategy: `least-connections` (fewest active connections relative to `weight`) or experimental `adaptive` |
 | `backends` | Upstream backend definitions with stable `id` values |
 | `virtual_hosts` | Host-based routing policies using `backend_ids` |
 | `path_routes` | Optional path-specific backend selection |

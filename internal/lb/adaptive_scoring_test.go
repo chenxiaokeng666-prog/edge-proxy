@@ -9,7 +9,7 @@ import (
 	"github.com/ktrubilo9/edge-proxy/internal/metrics"
 )
 
-func newAdaptiveTestBackends(weights ...int32) (*metrics.Metrics, []*config.BackendConfig) {
+func newTestBackends(weights ...int32) (*metrics.Metrics, []*config.BackendConfig) {
 	m := metrics.NewMetrics()
 	backends := make([]*config.BackendConfig, 0, len(weights))
 	for i, weight := range weights {
@@ -34,13 +34,13 @@ func countPicks(t *testing.T, balancer LoadBalancer, backends []*config.BackendC
 }
 
 func TestAdaptiveLBHighWeightsDoNotOverflow(t *testing.T) {
-	m, backends := newAdaptiveTestBackends(10, 10)
+	m, backends := newTestBackends(10, 10)
 	counts := countPicks(t, NewAdaptiveLB(m), backends, 2000)
 	if counts["a"] < 800 || counts["b"] < 800 {
 		t.Errorf("equal backends with weight 10 were picked unevenly: %v", counts)
 	}
 
-	m, backends = newAdaptiveTestBackends(10, 5)
+	m, backends = newTestBackends(10, 5)
 	counts = countPicks(t, NewAdaptiveLB(m), backends, 2000)
 	if counts["a"] <= counts["b"] {
 		t.Errorf("weight 10 was picked less often than weight 5: %v", counts)
@@ -49,7 +49,7 @@ func TestAdaptiveLBHighWeightsDoNotOverflow(t *testing.T) {
 
 func TestAdaptiveLBReadsResourceUsageAsPercent(t *testing.T) {
 	for _, resource := range []string{"cpu", "memory"} {
-		m, backends := newAdaptiveTestBackends(1, 1)
+		m, backends := newTestBackends(1, 1)
 		for id, percent := range map[string]float64{"a": 5, "b": 95} {
 			bm := m.Backends.Get(id)
 			field := &bm.CpuPercentBits
@@ -72,7 +72,7 @@ func TestAdaptiveLBAvoidsOverloadedBackend(t *testing.T) {
 		clients  = 150
 		requests = 30000
 	)
-	m, backends := newAdaptiveTestBackends(1, 1, 1)
+	m, backends := newTestBackends(1, 1, 1)
 	serviceMs := map[string]float64{"a": 5, "b": 5, "c": 100}
 	for id, percent := range map[string]float64{"a": 30, "b": 30, "c": 95} {
 		metrics.StoreFloat64Bits(&m.Backends.Get(id).CpuPercentBits, percent)

@@ -42,13 +42,13 @@ func TestLeastConnectionsNext(t *testing.T) {
 			wantURL: "quiet",
 		},
 		{
-			name: "equal counts retain the first backend",
+			name: "connections are compared relative to weight",
 			backends: []*config.BackendConfig{
-				{URL: "first", Enabled: true},
-				{URL: "second", Enabled: true},
+				{URL: "small", Weight: 1, Enabled: true},
+				{URL: "large", Weight: 4, Enabled: true},
 			},
-			counts:  map[string]uint64{"first": 2, "second": 2},
-			wantURL: "first",
+			counts:  map[string]uint64{"small": 2, "large": 5},
+			wantURL: "large",
 		},
 		{
 			name: "counts above the former sentinel",
@@ -84,6 +84,27 @@ func TestLeastConnectionsNext(t *testing.T) {
 			}
 			if backend.URL != tt.wantURL {
 				t.Fatalf("expected backend %q, got %q", tt.wantURL, backend.URL)
+			}
+		})
+	}
+}
+
+func TestLeastConnectionsSpreadsTiesByWeight(t *testing.T) {
+	tests := []struct {
+		name       string
+		weights    []int32
+		wantShareB float64
+	}{
+		{name: "equal weights", weights: []int32{1, 1}, wantShareB: 0.5},
+		{name: "weighted", weights: []int32{1, 3}, wantShareB: 0.75},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			const picks = 10000
+			m, backends := newTestBackends(tt.weights...)
+			counts := countPicks(t, NewLeastConnections(m), backends, picks)
+			if share := float64(counts["b"]) / picks; share < tt.wantShareB-0.05 || share > tt.wantShareB+0.05 {
+				t.Errorf("share of b = %.2f, want about %.2f: %v", share, tt.wantShareB, counts)
 			}
 		})
 	}

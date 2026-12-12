@@ -59,6 +59,12 @@ func mustProxyGet(t *testing.T, proxy *httptest.Server, path string) *http.Respo
 	return resp
 }
 
+// preferOtherBackends makes a backend look busy so that least-connections tries
+// the others first.
+func preferOtherBackends(rt *runtime.Runtime, url string) {
+	rt.Metrics.IncrementActiveConnections(url)
+}
+
 func eventually(t *testing.T, what string, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
@@ -366,6 +372,7 @@ func TestProxyHandlerRetry(t *testing.T) {
 				&config.BackendConfig{Id: "alive", URL: backend.URL, Weight: 1, Enabled: true},
 			)
 			rt := newTestRuntime(t, cfg)
+			preferOtherBackends(rt, backend.URL)
 
 			var body io.Reader
 			if tt.body != "" {
@@ -396,6 +403,7 @@ func TestProxyHandlerRetryChargesWastedTimeToFailedBackend(t *testing.T) {
 		&config.BackendConfig{Id: "stuck", URL: stuck.URL, Weight: 1, Enabled: true},
 		&config.BackendConfig{Id: "fast", URL: fast.URL, Weight: 1, Enabled: true},
 	))
+	preferOtherBackends(rt, fast.URL)
 	proxy := startProxy(t, rt)
 
 	if resp := mustProxyGet(t, proxy, "/"); resp.StatusCode != http.StatusOK {
