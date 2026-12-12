@@ -384,16 +384,20 @@ func (rt *Runtime) deregisterRemovedBackendMetrics(previous, next *RuntimeState)
 		return
 	}
 
-	var nextBackends map[string]*config.BackendConfig
+	// Metrics are keyed by URL, so a backend that keeps its ID but moves to
+	// another URL leaves metrics behind too.
+	nextURLs := make(map[string]struct{})
 	if next != nil && next.Snapshot != nil {
-		nextBackends = next.Snapshot.BackendsById
+		for _, backend := range next.Snapshot.BackendsById {
+			nextURLs[backend.URL] = struct{}{}
+		}
 	}
 
 	for _, backend := range previous.Snapshot.Raw.Backends {
 		if backend == nil {
 			continue
 		}
-		if nextBackends == nil || nextBackends[backend.Id] == nil {
+		if _, inUse := nextURLs[backend.URL]; !inUse {
 			rt.Metrics.Backends.Deregister(backend.URL)
 		}
 	}

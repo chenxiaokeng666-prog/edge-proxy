@@ -227,3 +227,32 @@ func newRuntimeUpdateTestInstance(t *testing.T) *Runtime {
 	}
 	return rt
 }
+
+func TestUpdateBackendURLReplacesMetrics(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	data := `{"backends": [
+		{"id": "moved", "url": "http://old", "weight": 1, "enabled": true},
+		{"id": "kept", "url": "http://kept", "weight": 1, "enabled": true}
+	]}`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	rt, err := NewRuntime(path)
+	if err != nil {
+		t.Fatalf("create runtime: %v", err)
+	}
+	kept := rt.Metrics.Backends.Get("http://kept")
+
+	if err := rt.UpdateBackend("moved", "http://new", 1, true); err != nil {
+		t.Fatalf("update backend: %v", err)
+	}
+	if rt.Metrics.Backends.Get("http://old") != nil {
+		t.Error("metrics of the old URL were kept")
+	}
+	if rt.Metrics.Backends.Get("http://new") == nil {
+		t.Error("metrics of the new URL are missing")
+	}
+	if kept == nil || rt.Metrics.Backends.Get("http://kept") != kept {
+		t.Error("metrics of an unchanged backend were replaced")
+	}
+}
