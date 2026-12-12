@@ -27,10 +27,10 @@ docker compose -f scripts/benchmark/compose.yml down
 ```
 
 The build step is needed after every code change. The run takes about 20 minutes.
-Add options at the end of the `run` command to
-change it, for example `--runs 1 --duration 10` to try it out, or `--help`
-to list them. Results are saved to `benchmark-results/<time>/` as `report.md`
-and `results.json`, which holds every single run.
+Add options at the end of the `run` command to change it, for example
+`--runs 1 --duration 10` to try it out, or `--help` to list them. Results are
+saved to `benchmark-results/<time>/` as `report.md` and `results.json`, which
+holds every single run.
 
 On one computer the load generator, the proxy and the backends compete for the
 same CPU. Use these results to check that the benchmark works, not as published
@@ -82,8 +82,11 @@ backends, 33% is an even spread. A value near 100% means that the strategy sends
 nearly everything to one backend at a time, even if each backend received a fair
 share of requests by the end.
 
-The report lists runs that did not test what they were meant to, such as a
-backend that never reported its usage. Repeat the benchmark if any are listed.
+The report lists runs with problems, such as a backend that never reported its
+usage or failed requests. Failures are counted by `wrk` and named by kind:
+`connect`, `read`, `write`, `status` (400 or higher) and `timeout` (no response
+within 10 seconds). A run whose setup was wrong says nothing about a strategy, so
+repeat it. A few failures among many thousand requests do not change the result.
 
 ## Limits
 

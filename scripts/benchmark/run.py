@@ -92,14 +92,14 @@ class Stack:
         return {b["url"]: b for b in payload["backends"]["backends"]}
 
 
-def parse_wrk(output: str) -> dict[str, float]:
+def parse_wrk(output: str) -> dict[str, Any]:
     for line in output.splitlines():
         if line.startswith("RESULT "):
             return json.loads(line.removeprefix("RESULT "))
     raise RuntimeError(f"wrk printed no result:\n{output}")
 
 
-def send_load(args: argparse.Namespace, seconds: int) -> dict[str, float]:
+def send_load(args: argparse.Namespace, seconds: int) -> dict[str, Any]:
     result = subprocess.run(
         [
             "wrk",
@@ -181,8 +181,9 @@ def find_problems(run: dict[str, Any]) -> list[str]:
         problems.append("the proxy had CPU usage data it should not have")
     if run["busiest_backend_connections"] is None:
         problems.append("active connections could not be sampled")
-    if run["errors"]:
-        problems.append(f"{run['errors']} requests failed")
+    if any(run["errors"].values()):
+        kinds = ", ".join(f"{kind}: {count}" for kind, count in run["errors"].items() if count)
+        problems.append(f"{sum(run['errors'].values())} requests failed ({kinds})")
     return problems
 
 
@@ -244,7 +245,7 @@ def render_report(results: dict[str, Any]) -> str:
                 f"| {spread([r['requests_per_s'] for r in mine], 0)} "
                 f"| {spread([r['p50_ms'] for r in mine], 1)} "
                 f"| {spread([r['p99_ms'] for r in mine], 1)} "
-                f"| {sum(r['errors'] for r in mine)} "
+                f"| {sum(sum(r['errors'].values()) for r in mine)} "
                 f"| {spread([r['backend_share'][-1] * 100 for r in mine], 1)} "
                 f"| {spread(busiest, 0) if busiest else 'n/a'} |"
             )

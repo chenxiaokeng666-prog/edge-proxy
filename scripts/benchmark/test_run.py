@@ -11,7 +11,7 @@ def sample_run(**overrides: object) -> dict:
         "repetition": 1,
         "scenario": "equal",
         "setup": "adaptive",
-        "errors": 0,
+        "errors": {"read": 0, "timeout": 0},
         "requests_per_s": 1000.0,
         "p50_ms": 5.0,
         "p99_ms": 20.0,
@@ -43,7 +43,10 @@ class RunnerTest(unittest.TestCase):
     def test_find_problems(self) -> None:
         self.assertEqual(run.find_problems(sample_run()), [])
         self.assertEqual(len(run.find_problems(sample_run(backend_cpu_percent=[90.0, 0, 70.0]))), 1)
-        self.assertEqual(len(run.find_problems(sample_run(errors=3))), 1)
+        self.assertEqual(
+            run.find_problems(sample_run(errors={"read": 0, "status": 1, "timeout": 2})),
+            ["3 requests failed (status: 1, timeout: 2)"],
+        )
         no_data = "adaptive, no usage data"
         self.assertEqual(len(run.find_problems(sample_run(setup=no_data))), 1)
         self.assertEqual(run.find_problems(sample_run(setup=no_data, backend_cpu_percent=[0, 0, 0])), [])

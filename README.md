@@ -305,9 +305,8 @@ authenticated control plane.
   listener, which is controlled by `ADMIN_GRPC_ADDR`.
 - Newly added or freshly started backends may return 503 until health checks
   mark them active.
-- The adaptive load balancer is implemented but still experimental. When
-  backends report CPU usage, it tends to send nearly all traffic to the backend
-  that looked least busy until the next reading, up to 5 seconds later.
+- The adaptive load balancer is implemented but still experimental. It spreads
+  connections less evenly than `least-connections`, even between equal backends.
 - HTTP upgrades and trailers are not yet supported.
 - Request size, URL length, and header limits are not yet configurable per
   virtual host.
