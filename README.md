@@ -250,6 +250,10 @@ Prometheus scrapes the internal operational endpoint:
 http://reverse-proxy:9091/metrics/prometheus
 ```
 
+`reverse_proxy_request_duration_seconds` covers a whole request, up to the last
+byte sent to the client. `reverse_proxy_backend_latency_ewma` is in milliseconds
+and ends when the response headers of the backend arrive.
+
 The public proxy port exposes only a minimal `/health` response. Detailed
 operational endpoints are kept on the internal `OPS_ADDR`.
 

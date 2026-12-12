@@ -80,7 +80,7 @@ Forwarding is deliberately hand-written instead of using `httputil.ReverseProxy`
 - Requests go through `Transport.RoundTrip`, never `http.Client.Do`, which would follow redirects.
 - `response_timeout_ms` limits each wait for the backend, not the whole exchange. Do not add an overall deadline: it would cut off long downloads and streams.
 - If the backend fails after headers were sent, the handler panics with `http.ErrAbortHandler` so the client does not mistake a truncated body for a complete one.
-- A backend counts as busy until its response body is closed. Latency is time to headers.
+- A backend counts as busy until its response body is closed. Backend latency is time to headers; the request duration histogram covers the whole response.
 - Failures caused by the client (`errClientGone`) must not affect backend health, error rate or latency.
 - Upstream paths are built from the escaped path, so `%2F` survives.
 

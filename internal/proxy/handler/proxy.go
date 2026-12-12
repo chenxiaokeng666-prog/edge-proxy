@@ -31,6 +31,10 @@ var errClientGone = errors.New("client closed the request")
 func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		// Deferred so that aborted responses, which end in a panic, count as well.
+		defer func() {
+			state.Metrics.RequestDuration.Observe(time.Since(start))
+		}()
 		state.Metrics.HTTP.RecordMethod(r.Method)
 		current := state.State()
 		snapshot := current.Snapshot
@@ -215,6 +219,9 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		w.WriteHeader(resp.StatusCode)
 
 		responseSize, readErr, writeErr := copyResponse(w, resp)
+		fields["backend_latency_ms"] = latency.Milliseconds()
+		duration = time.Since(start)
+		fields["duration_ms"] = duration.Milliseconds()
 		state.Metrics.RecordResponseSize(responseSize)
 		fields["response_size"] = responseSize
 		fields["status"] = resp.StatusCode
