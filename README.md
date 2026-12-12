@@ -183,6 +183,9 @@ Runtime changes made through the admin API are persisted to the configured JSON
 file. Mount that file as a volume when configuration must survive container
 replacement.
 
+Virtual hosts match the `Host` header without regard to letter case, the port or a
+final dot. Domains that differ only in these ways count as duplicates.
+
 Path routes are matched as exact paths or slash-delimited subtrees. For example,
 `/api` matches `/api` and `/api/users`, but not `/apix`. When multiple routes
 match, the longest route wins. `strip_prefix` is applied only after a route has
@@ -246,6 +249,10 @@ Prometheus scrapes the internal operational endpoint:
 ```text
 http://reverse-proxy:9091/metrics/prometheus
 ```
+
+`reverse_proxy_request_duration_seconds` covers a whole request, up to the last
+byte sent to the client. `reverse_proxy_backend_latency_ewma` is in milliseconds
+and ends when the response headers of the backend arrive.
 
 The public proxy port exposes only a minimal `/health` response. Detailed
 operational endpoints are kept on the internal `OPS_ADDR`.

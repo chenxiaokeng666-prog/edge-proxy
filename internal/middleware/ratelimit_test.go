@@ -48,7 +48,7 @@ func newRateLimitTest(t *testing.T) (*runtime.Runtime, *RateLimitMiddleware, fun
 
 func TestRateLimitCannotBeBypassedWithHostVariants(t *testing.T) {
 	_, _, send := newRateLimitTest(t)
-	allowed := send("app.local", 1) + send("APP.local", 1) + send("App.Local:8080", 1)
+	allowed := send("app.local", 1) + send("APP.local", 1) + send("App.Local:8080", 1) + send("app.local.", 1)
 	if allowed != 1 {
 		t.Fatalf("allowed requests = %d, want 1 shared across host variants", allowed)
 	}

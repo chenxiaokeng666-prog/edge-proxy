@@ -92,7 +92,7 @@ func (rl *RateLimitMiddleware) Middleware(next http.Handler) http.Handler {
 
 		// Key by the configured domain so that variants of the Host header share
 		// one limiter.
-		limiter := rl.limiterFor(snapshot, vhost.Domain, settings)
+		limiter := rl.limiterFor(snapshot, config.NormalizeHost(vhost.Domain), settings)
 		if !limiter.Allow(rl.clientIPs.Resolve(r)) {
 			rl.state.Metrics.RecordRateLimitBlock()
 			w.Header().Set("X-RateLimit-Limit", strconv.Itoa(int(settings.RatePerIP)))

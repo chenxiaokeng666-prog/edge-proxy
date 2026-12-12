@@ -585,7 +585,7 @@ func (rt *Runtime) GetPolicies() []view.SecurityPolicyResponse {
 
 func (rt *Runtime) GetVirtualHostSecurity(domain string) *view.VirtualHostSecurityResponse {
 	snapshot := rt.State().Snapshot
-	vhost := snapshot.VHostsByDomain[domain]
+	vhost := snapshot.VirtualHostForHost(domain)
 	if vhost == nil {
 		return nil
 	}
@@ -607,7 +607,7 @@ func (rt *Runtime) GetVirtualHostSecurity(domain string) *view.VirtualHostSecuri
 }
 
 func (rt *Runtime) GetVirtualHost(host string) *view.VirtualHostResponse {
-	vhost := rt.State().Snapshot.VHostsByDomain[host]
+	vhost := rt.State().Snapshot.VirtualHostForHost(host)
 	if vhost == nil {
 		return nil
 	}

@@ -71,7 +71,7 @@ Backends are keyed by ID in config and health state, but by **URL** in `internal
 
 `/health`, `/metrics` and `/metrics/prometheus` are registered on the public mux for every method on purpose. Otherwise they would fall through to `/` and be proxied to a backend.
 
-Match hosts only through `Snapshot.VirtualHostForHost`, which is case-insensitive and ignores ports. Routing and rate limiting must agree on it, or a request can be routed without its limit.
+Match hosts only through `Snapshot.VirtualHostForHost`, and compare domains only after `config.NormalizeHost` (letter case, port, IPv6 brackets, final dot). `VHostsByDomain` is keyed by the normalized name, while the configured spelling is what gets saved and returned. Routing and rate limiting must agree on it, or a request can be routed without its limit.
 
 `ProxyHandler` picks the virtual host, then the longest path route matching on whole segments, then filters to enabled and healthy backends before load balancing. A request is retried at most once, on a different backend, and only for safe methods without a body. Upgrade requests get 501.
 
@@ -80,7 +80,7 @@ Forwarding is deliberately hand-written instead of using `httputil.ReverseProxy`
 - Requests go through `Transport.RoundTrip`, never `http.Client.Do`, which would follow redirects.
 - `response_timeout_ms` limits each wait for the backend, not the whole exchange. Do not add an overall deadline: it would cut off long downloads and streams.
 - If the backend fails after headers were sent, the handler panics with `http.ErrAbortHandler` so the client does not mistake a truncated body for a complete one.
-- A backend counts as busy until its response body is closed. Latency is time to headers.
+- A backend counts as busy until its response body is closed. Backend latency is time to headers; the request duration histogram covers the whole response.
 - Failures caused by the client (`errClientGone`) must not affect backend health, error rate or latency.
 - Upstream paths are built from the escaped path, so `%2F` survives.
 

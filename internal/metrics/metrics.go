@@ -17,6 +17,8 @@ type Metrics struct {
 
 	TotalRequests  uint64
 	FailedRequests uint64
+
+	RequestDuration DurationHistogram
 }
 
 func NewMetrics() *Metrics {

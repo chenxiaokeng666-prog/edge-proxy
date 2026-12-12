@@ -16,6 +16,7 @@ type proxyCollector struct {
 	uptimeSecondsDesc         *prometheus.Desc
 	requestsTotalDesc         *prometheus.Desc
 	failedRequestsTotalDesc   *prometheus.Desc
+	requestDurationDesc       *prometheus.Desc
 	rateLimitAllowedTotalDesc *prometheus.Desc
 	rateLimitBlockedTotalDesc *prometheus.Desc
 	requestSizeBytesDesc      *prometheus.Desc
@@ -39,6 +40,12 @@ func newProxyCollector(rt *runtime.Runtime) *proxyCollector {
 		uptimeSecondsDesc:       prometheus.NewDesc("reverse_proxy_uptime_seconds", "Proxy uptime", nil, nil),
 		requestsTotalDesc:       prometheus.NewDesc("reverse_proxy_requests_total", "Total requests", nil, nil),
 		failedRequestsTotalDesc: prometheus.NewDesc("reverse_proxy_failed_requests_total", "Total failed requests", nil, nil),
+		requestDurationDesc: prometheus.NewDesc(
+			"reverse_proxy_request_duration_seconds",
+			"Time from the arrival of a request to the end of its response",
+			nil,
+			nil,
+		),
 		rateLimitAllowedTotalDesc: prometheus.NewDesc(
 			"reverse_proxy_rate_limit_allowed_total",
 			"Requests allowed by rate limiter",
@@ -72,6 +79,7 @@ func (c *proxyCollector) Describe(ch chan<- *prometheus.Desc) {
 		c.uptimeSecondsDesc,
 		c.requestsTotalDesc,
 		c.failedRequestsTotalDesc,
+		c.requestDurationDesc,
 		c.rateLimitAllowedTotalDesc,
 		c.rateLimitBlockedTotalDesc,
 		c.requestSizeBytesDesc,
@@ -102,6 +110,8 @@ func (c *proxyCollector) Collect(ch chan<- prometheus.Metric) {
 	ch <- prometheus.MustNewConstMetric(c.uptimeSecondsDesc, prometheus.CounterValue, float64(c.rt.Metrics.GetUptime()))
 	ch <- prometheus.MustNewConstMetric(c.requestsTotalDesc, prometheus.CounterValue, float64(c.rt.Metrics.GetTotalRequests()))
 	ch <- prometheus.MustNewConstMetric(c.failedRequestsTotalDesc, prometheus.CounterValue, float64(c.rt.Metrics.GetTotalFailedRequests()))
+	count, sum, buckets := c.rt.Metrics.RequestDuration.Snapshot()
+	ch <- prometheus.MustNewConstHistogram(c.requestDurationDesc, count, sum, buckets)
 	ch <- prometheus.MustNewConstMetric(c.rateLimitAllowedTotalDesc, prometheus.CounterValue, float64(rateLimit.AllowedRequests))
 	ch <- prometheus.MustNewConstMetric(c.rateLimitBlockedTotalDesc, prometheus.CounterValue, float64(rateLimit.BlockedRequests))
 	ch <- prometheus.MustNewConstMetric(c.requestSizeBytesDesc, prometheus.CounterValue, float64(httpMetrics.TotalRequestSize))

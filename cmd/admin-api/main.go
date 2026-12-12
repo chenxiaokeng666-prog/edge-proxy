@@ -1,10 +1,16 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/ktrubilo9/edge-proxy/internal/admin"
@@ -15,7 +21,20 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+const shutdownTimeout = 10 * time.Second
+
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx); err != nil {
+		log.Fatal("Admin API error: ", err)
+	}
+}
+
+// run returns errors instead of exiting, so that the deferred close of the
+// proxy connection is always reached.
+func run(ctx context.Context) error {
 	proxyAddr := os.Getenv("PROXY_ADDR")
 	if proxyAddr == "" {
 		proxyAddr = "reverse-proxy:50051"
@@ -25,19 +44,19 @@ func main() {
 	if raw := os.Getenv("ADMIN_AUTH_ENABLED"); raw != "" {
 		parsed, err := strconv.ParseBool(raw)
 		if err != nil {
-			log.Fatalf("Invalid ADMIN_AUTH_ENABLED value: %v", err)
+			return fmt.Errorf("invalid ADMIN_AUTH_ENABLED value: %w", err)
 		}
 		authEnabled = parsed
 	}
 
 	adminToken := os.Getenv("ADMIN_API_TOKEN")
 	if authEnabled && adminToken == "" {
-		log.Fatal("ADMIN_API_TOKEN is required when admin authentication is enabled")
+		return errors.New("ADMIN_API_TOKEN is required when admin authentication is enabled")
 	}
 
 	grpcToken := os.Getenv("ADMIN_GRPC_TOKEN")
 	if grpcToken == "" {
-		log.Fatal("ADMIN_GRPC_TOKEN is required")
+		return errors.New("ADMIN_GRPC_TOKEN is required")
 	}
 
 	conn, err := grpc.NewClient(
@@ -46,7 +65,7 @@ func main() {
 		grpc.WithUnaryInterceptor(admin.NewGRPCAuthClientInterceptor(grpcToken)),
 	)
 	if err != nil {
-		log.Fatalf("Failed to connect to proxy admin server: %v", err)
+		return fmt.Errorf("connect to proxy admin server: %w", err)
 	}
 	defer func() {
 		if closeErr := conn.Close(); closeErr != nil {
@@ -99,10 +118,37 @@ func main() {
 		MaxHeaderBytes:    64 << 10,
 	}
 
-	log.Println("Admin API listening on :8081")
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatalf("Failed to start server: %v", err)
+	listener, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return err
 	}
+	log.Printf("Admin API listening on %s", srv.Addr)
+	return serve(ctx, srv, listener, shutdownTimeout)
+}
+
+// serve handles requests until ctx is canceled, then gives running requests up to
+// timeout to finish.
+func serve(ctx context.Context, srv *http.Server, listener net.Listener, timeout time.Duration) error {
+	failed := make(chan error, 1)
+	go func() {
+		failed <- srv.Serve(listener)
+	}()
+
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+
+	log.Println("Shutting down Admin API...")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		// Requests are still running. Cut them off rather than wait forever.
+		_ = srv.Close()
+		return fmt.Errorf("shut down: %w", err)
+	}
+	return nil
 }
 
 func corsMiddleware(next http.Handler) http.Handler {
