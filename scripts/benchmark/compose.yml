@@ -1,0 +1,59 @@
+# Isolated stack for scripts/benchmark/run.py. See docs/benchmark.md.
+name: edge-proxy-benchmark
+
+x-backend: &backend
+  build:
+    context: ../..
+    dockerfile: deploy/docker/mock-backend.dockerfile
+  # The limit makes the backends the bottleneck and lets each of them report its
+  # own usage instead of that of the whole machine.
+  cpus: 1
+  mem_limit: 256m
+
+services:
+  backend-a: *backend
+  backend-b: *backend
+  backend-c: *backend
+
+  reverse-proxy:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/reverse-proxy.dockerfile
+    environment:
+      - CONFIG_PATH=/config/config.json
+      - ADMIN_GRPC_ADDR=0.0.0.0:50051
+      - ADMIN_GRPC_TOKEN=benchmark-only
+      - OPS_ADDR=0.0.0.0:9091
+    # The proxy saves configuration changes, so it works on a copy.
+    entrypoint: ["sh", "-c", "mkdir -p /config && cp /benchmark-config.json /config/config.json && exec ./reverse-proxy"]
+    volumes:
+      - ./config.json:/benchmark-config.json:ro
+    depends_on: [backend-a, backend-b, backend-c]
+
+  # No ports are published: this stack runs without admin authentication.
+  admin-api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/admin-api.dockerfile
+    environment:
+      - PROXY_ADDR=reverse-proxy:50051
+      - ADMIN_AUTH_ENABLED=false
+      - ADMIN_GRPC_TOKEN=benchmark-only
+    depends_on: [reverse-proxy]
+
+  runner:
+    build:
+      context: ../..
+      dockerfile: scripts/benchmark/runner.dockerfile
+    environment:
+      - BENCHMARK_COMMIT=${BENCHMARK_COMMIT:-}
+    entrypoint:
+      - python3
+      - run.py
+      - --proxy=http://reverse-proxy:8080
+      - --admin=http://admin-api:8081
+      - --ops=http://reverse-proxy:9091
+      - --output=/results
+    volumes:
+      - ../../benchmark-results:/results
+    depends_on: [admin-api]

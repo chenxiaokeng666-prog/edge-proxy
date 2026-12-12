@@ -266,6 +266,9 @@ ADMIN_GRPC_TOKEN=development-only \
   go run ./cmd/reverse-proxy
 ```
 
+To compare the load-balancing strategies under load, see the
+[benchmark guide](docs/benchmark.md).
+
 ## Project Status
 
 Edge Proxy is **pre-alpha** and under active development. Configuration formats
@@ -287,7 +290,9 @@ authenticated control plane.
   listener, which is controlled by `ADMIN_GRPC_ADDR`.
 - Newly added or freshly started backends may return 503 until health checks
   mark them active.
-- The adaptive load balancer is implemented but still experimental.
+- The adaptive load balancer is implemented but still experimental. When
+  backends report CPU usage, it tends to send nearly all traffic to the backend
+  that looked least busy until the next reading, up to 5 seconds later.
 - HTTP upgrades and trailers are not yet supported.
 - Request size, URL length, and header limits are not yet configurable per
   virtual host.

@@ -5,6 +5,7 @@
 bin/
 build/
 coverage/
+benchmark-results/
 dist/
 tmp/
 temp/
