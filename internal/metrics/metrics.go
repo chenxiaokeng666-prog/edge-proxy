@@ -85,13 +85,15 @@ func (m *Metrics) RecordBackendResult(url string, latencyMs float64, isError boo
 			atomic.StoreUint32(&bm.ConsecutiveFailures, 0)
 		}
 
-		updateEWMA(&bm.LatencyEWMABits, latencyMs, 0.2)
+		updateEWMA(&bm.LatencyEWMABits, latencyMs, 0.2, true)
 
 		errRate := 0.0
 		if isError {
 			errRate = 1.0
 		}
-		updateEWMA(&bm.ErrorRateEWMABits, errRate, 0.08)
+		// No errors so far is a reading too. Starting over from the first failure
+		// would turn a single one into an error rate of 100%.
+		updateEWMA(&bm.ErrorRateEWMABits, errRate, 0.08, false)
 	}
 }
 
@@ -134,13 +136,15 @@ func StoreFloat64Bits(p *uint64, f float64) {
 	atomic.StoreUint64(p, math.Float64bits(f))
 }
 
-func updateEWMA(p *uint64, newVal float64, alpha float64) {
+// updateEWMA adds a value to a moving average. With zeroIsUnset, an average of 0
+// means that there was no value yet, and the new one replaces it.
+func updateEWMA(p *uint64, newVal float64, alpha float64, zeroIsUnset bool) {
 	for {
 		oldBits := atomic.LoadUint64(p)
 		oldVal := math.Float64frombits(oldBits)
 
 		var updated float64
-		if oldVal == 0 {
+		if zeroIsUnset && oldVal == 0 {
 			updated = newVal
 		} else {
 			updated = alpha*newVal + (1.0-alpha)*oldVal
