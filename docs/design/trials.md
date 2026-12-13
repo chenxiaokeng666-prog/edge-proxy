@@ -1,6 +1,7 @@
 # Design: trials (v0.2.0)
 
-Status: proposed, not implemented.
+Status: accepted, in progress. `internal/trial` exists, but the proxy does not use
+it yet.
 
 A trial sends a small share of one route's real traffic to different backends and
 compares the results with the current ones. In v0.2.0 a person decides whether to
@@ -9,7 +10,7 @@ keep the change. In v0.3.0 the proxy will decide.
 Typical use: version 2 of a service runs as `app-v2`. Give it 5% of the traffic
 for an hour, look at errors and latency, then keep it or stop.
 
-## Decisions to confirm
+## Main decisions
 
 1. **The same client always gets the same side.** Otherwise a user would switch
    between the old and new version on every click.
@@ -43,7 +44,7 @@ for an hour, look at errors and latency, then keep it or stop.
 - `path` names a configured path route with its own backends. Without it, the
   trial covers requests that use the backends of the virtual host itself.
 - `share_percent` is 1 to 50. `duration_minutes` defaults to 60, so a forgotten
-  trial ends by itself.
+  trial ends by itself. The longest is 7 days.
 - Only one trial runs at a time. Starting a second one returns 409.
 - A trial does not start if the route or a backend does not exist, if the backends
   are the same as the current ones, or if none of them is healthy.
@@ -141,9 +142,9 @@ Results stay readable until the next trial or a restart.
   buckets about 10% apart, because those of `DurationHistogram` are too coarse to
   compare two sides. Distinct clients are counted up to 1,000 per side.
 - **`RuntimeState`:** gets a pointer to the trial, so a request sees one consistent
-  combination of configuration and trial. The definition never changes. Counters
-  and the end of the trial are atomic. Expiry is checked when a request or an
-  admin call arrives, so no timer is needed.
+  combination of configuration and trial. The definition never changes. Each side
+  has a lock for its counters, and the end of the trial is atomic. Expiry is
+  checked when a request or an admin call arrives, so no timer is needed.
 - **`Runtime`:** starts, keeps and stops trials under `updateMu`. `applyUpdate`
   compares the trial's baseline with the new snapshot. Keeping a trial is a normal
   `applyUpdate`, so if saving fails, nothing changes and the trial goes on.
