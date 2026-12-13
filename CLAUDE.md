@@ -34,6 +34,14 @@ docker compose up -d --build reverse-proxy
 python3 scripts/e2e/health_check.py
 ```
 
+Load balancer benchmark (method and options in `docs/benchmark.md`; its runner tests also run in CI):
+
+```bash
+docker compose -f scripts/benchmark/compose.yml build
+docker compose -f scripts/benchmark/compose.yml run --rm runner
+python3 -m unittest discover scripts/benchmark
+```
+
 `package.json` is only for the API docs site: after `npm ci`, `npm run docs:validate` checks `docs/openapi.yaml`.
 
 Run the proxy without Docker: `ADMIN_GRPC_TOKEN=development-only CONFIG_PATH=/path/to/config.json go run ./cmd/reverse-proxy`. Use a copy of the config: admin changes are written back to `CONFIG_PATH`, which falls back to `config.json` and then the tracked `configs/config.json`.

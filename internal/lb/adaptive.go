@@ -32,8 +32,11 @@ type AdaptiveLB struct {
 	// weightFactor adjusts the importance of configured backend weight.
 	weightFactor float64
 
-	// minResourceFactor ensures resource-based scaling never drops to zero.
-	minResourceFactor float64
+	// resourceInfluence is the largest share of a score that CPU or memory usage
+	// can each take away. Usage is collected every few seconds and is out of date
+	// by the time it is used. If it outweighs the live connection count, all
+	// requests go to whichever backend last looked idle until the next reading.
+	resourceInfluence float64
 }
 
 // NewAdaptiveLB creates a new AdaptiveLB using the provided metrics store.
@@ -46,7 +49,7 @@ func NewAdaptiveLB(m *metrics.Metrics) *AdaptiveLB {
 		failStreakWeight:  5.0,
 		connsWeight:       2.0,
 		weightFactor:      0.1,
-		minResourceFactor: 0.001,
+		resourceInfluence: 0.5,
 	}
 }
 
@@ -155,17 +158,9 @@ func (alb *AdaptiveLB) loadFloat(p *uint64) float64 {
 	return math.Float64frombits(bits)
 }
 
-// resourceFactor converts resource usage on a 0-100 scale into the share of
-// capacity that is still free.
+// resourceFactor lowers a score in proportion to resource usage on a 0-100 scale.
 func (alb *AdaptiveLB) resourceFactor(percent float64) float64 {
-	if percent <= 0 {
-		return 1.0
-	}
-	factor := 1.0 - percent/100
-	if factor < alb.minResourceFactor {
-		factor = alb.minResourceFactor
-	}
-	return factor
+	return 1.0 - alb.resourceInfluence*min(max(percent, 0), 100)/100
 }
 
 func (alb *AdaptiveLB) softmaxPick(scored []ScoredBackend) *config.BackendConfig {

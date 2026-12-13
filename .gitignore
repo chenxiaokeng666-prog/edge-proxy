@@ -27,3 +27,6 @@ next-env.d.ts
 # Local scratch and build cache
 temp/
 .gocache/
+
+# Benchmark output
+benchmark-results/

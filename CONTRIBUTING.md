@@ -36,7 +36,8 @@ Keep pull requests focused on one change. Include:
 - what problem the change solves;
 - tests for new or changed behavior;
 - documentation when configuration or APIs change;
-- benchmark methodology when making performance claims.
+- benchmark methodology when making performance claims; for load balancing, use
+  the [benchmark](docs/benchmark.md).
 
 Important project rules:
 
