@@ -5,7 +5,7 @@ Notable changes to Edge Proxy, newest first. Versions follow
 change configuration formats and behavior; such changes are listed under
 "Upgrading".
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-13
 
 The first preview release: request forwarding, health checks and metrics are now
 reliable, and the proxy can explain where it sent a request.
