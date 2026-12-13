@@ -5,6 +5,16 @@ Notable changes to Edge Proxy, newest first. Versions follow
 change configuration formats and behavior; such changes are listed under
 "Upgrading".
 
+## [0.1.1] - Unreleased
+
+### Fixed
+
+- `adaptive` uses a backend again after it has recovered. Under light load, a
+  single failure could exclude a backend until the load rose or the proxy was
+  restarted. A backend without active requests now always has a chance of up to 2%
+  to be chosen.
+- The first failure of a backend no longer counts as an error rate of 100%.
+
 ## [0.1.0] - 2026-12-13
 
 The first preview release: request forwarding, health checks and metrics are now
@@ -74,5 +84,6 @@ reliable, and the proxy can explain where it sent a request.
 
 First public version.
 
+[0.1.1]: https://github.com/ktrubilo9/edge-proxy/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ktrubilo9/edge-proxy/compare/v0.1.0-alpha...v0.1.0
 [0.1.0-alpha]: https://github.com/ktrubilo9/edge-proxy/releases/tag/v0.1.0-alpha

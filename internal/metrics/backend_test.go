@@ -228,3 +228,16 @@ func TestFetchMetrics_InvalidURL(t *testing.T) {
 		t.Errorf("metrics = %v, want nil", got)
 	}
 }
+
+func TestFirstFailureDoesNotMeanFullErrorRate(t *testing.T) {
+	m := NewMetrics()
+	m.Backends.Register("backend")
+	for range 10 {
+		m.RecordBackendResult("backend", 5, false, 200)
+	}
+	m.RecordBackendResult("backend", 5, true, 502)
+
+	if rate := loadFloat64Bits(&m.Backends.Get("backend").ErrorRateEWMABits); rate <= 0 || rate > 0.1 {
+		t.Errorf("error rate after 1 failure in 11 requests = %v, want above 0 and at most 0.1", rate)
+	}
+}

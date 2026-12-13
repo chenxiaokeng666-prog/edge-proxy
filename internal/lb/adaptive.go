@@ -37,6 +37,15 @@ type AdaptiveLB struct {
 	// by the time it is used. If it outweighs the live connection count, all
 	// requests go to whichever backend last looked idle until the next reading.
 	resourceInfluence float64
+
+	// idleProbability is the lowest chance of a backend without active requests.
+	// A score only changes when its backend gets requests, so without it a backend
+	// would never return after a bad moment. A backend that is still busy with a
+	// request does not get it, or requests would pile up on one that hangs.
+	idleProbability float64
+
+	// maxIdleShare limits what all backends together get from idleProbability.
+	maxIdleShare float64
 }
 
 // NewAdaptiveLB creates a new AdaptiveLB using the provided metrics store.
@@ -50,6 +59,8 @@ func NewAdaptiveLB(m *metrics.Metrics) *AdaptiveLB {
 		connsWeight:       2.0,
 		weightFactor:      0.1,
 		resourceInfluence: 0.5,
+		idleProbability:   0.02,
+		maxIdleShare:      0.1,
 	}
 }
 
@@ -185,15 +196,46 @@ func (alb *AdaptiveLB) softmaxPick(scored []ScoredBackend) *config.BackendConfig
 	for i := range scored {
 		scored[i].probability = scored[i].Score / sum
 	}
+	alb.raiseIdle(scored)
 
-	r := rand.Float64() * sum
+	r := rand.Float64()
 	for _, s := range scored {
-		r -= s.Score
+		r -= s.probability
 		if r <= 0 {
 			return s.Backend
 		}
 	}
 	return scored[len(scored)-1].Backend
+}
+
+// raiseIdle gives backends without active requests at least the minimum
+// probability and takes it from the others in proportion.
+func (alb *AdaptiveLB) raiseIdle(scored []ScoredBackend) {
+	minimum := min(alb.idleProbability, alb.maxIdleShare/float64(len(scored)))
+	raised := func(s ScoredBackend) bool {
+		return s.signals.ActiveConnections == 0 && s.probability < minimum
+	}
+
+	var raisedTotal, othersTotal float64
+	for _, s := range scored {
+		if raised(s) {
+			raisedTotal += minimum
+		} else {
+			othersTotal += s.probability
+		}
+	}
+	if raisedTotal == 0 {
+		return
+	}
+	// othersTotal is never 0: the most likely backend has at least 1/len(scored),
+	// which is above the minimum.
+	for i := range scored {
+		if raised(scored[i]) {
+			scored[i].probability = minimum
+		} else {
+			scored[i].probability *= (1 - raisedTotal) / othersTotal
+		}
+	}
 }
 
 // ScoredBackend pairs a backend with its computed score.
