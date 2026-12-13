@@ -53,6 +53,10 @@ python3 scripts/benchmark/run.py \
   --proxy http://PROXY:8080 --admin http://PROXY:8081 --ops http://PROXY:9091
 ```
 
+Without the runner image, `wrk` uses the system clock. To rule out false timeouts,
+compile `steady_clock.c` with `gcc -shared -fPIC` and set `LD_PRELOAD` to the
+result.
+
 The mock backend and the operational endpoint have no authentication. Keep all
 of these machines on a private network.
 
@@ -61,6 +65,10 @@ of these machines on a private network.
 - `wrk` keeps a fixed number of connections busy (closed loop). Every request
   makes a backend compute a fixed number of SHA-256 hashes, so backends spend CPU
   time instead of only waiting.
+- `wrk` measures time with the system clock. When that is set back, it reports
+  requests as timeouts that were answered at once. Docker Desktop was seen to do
+  this twice a minute, by a few milliseconds. The runner image therefore gives
+  `wrk` a clock that never goes back, see `scripts/benchmark/steady_clock.c`.
 - Before each run the proxy forgets all averages of the previous one. Warm-up
   traffic then fills them again and is not counted. It has to be longer than the
   5 seconds between two collections of backend usage.
