@@ -1,15 +1,4 @@
-## What changed?
+## What and why
 
-Describe the problem and your solution.
+## How it was tested
 
-## Verification
-
-List the tests or commands you ran.
-
-- [ ] Tests added or updated when behavior changed
-- [ ] Documentation updated when configuration or APIs changed
-- [ ] No secrets or sensitive request data are logged
-
-## Related issue
-
-Closes #
