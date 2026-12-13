@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ktrubilo9/edge-proxy/internal/proxy"
+	"github.com/ktrubilo9/edge-proxy/internal/version"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -20,6 +21,10 @@ type server interface {
 }
 
 func main() {
+	if version.PrintIfRequested(os.Args[1:], os.Stdout) {
+		return
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
