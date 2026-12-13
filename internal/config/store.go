@@ -1,7 +1,11 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 )
 
@@ -11,9 +15,17 @@ func LoadConfig(path string) (*FullConfig, error) {
 		return nil, err
 	}
 
+	// Ignoring an unknown setting would silently replace it with a default. For
+	// a renamed one, such as the health check settings of v0.1.0-alpha, that
+	// meant running without health checks.
 	var fullConfig FullConfig
-	if err := json.Unmarshal(data, &fullConfig); err != nil {
-		return nil, err
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&fullConfig); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", path, err)
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("parse %s: unexpected data after the configuration", path)
 	}
 
 	ApplyDefaults(&fullConfig)

@@ -151,6 +151,9 @@ Important fields:
 | `logging` | Log level and asynchronous logging settings |
 | `security.policies` | Reusable security policies referenced by `security_policy_id` |
 
+Unknown settings are an error, so that a misspelled or renamed one cannot be
+replaced by its default without notice.
+
 ### Rate limiting
 
 A policy allows each client IP `rate_per_ip` requests per `window_sec`. `burst`
