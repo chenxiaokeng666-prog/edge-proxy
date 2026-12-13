@@ -289,13 +289,29 @@ To compare the load-balancing strategies under load, see the
 
 ## Project Status
 
-Edge Proxy is **pre-alpha** and under active development. Configuration formats
-and APIs may change before the first stable release.
+Edge Proxy is an early preview under active development. Configuration formats and
+APIs may change before the first stable release. The
+[changelog](CHANGELOG.md) lists what changed and how to upgrade.
 
 The project originated from an engineering thesis. The current repository is a
 substantial refactor with a consolidated Go module, immutable configuration
 snapshots, atomic runtime publication, a backend state registry, and an
 authenticated control plane.
+
+### Roadmap
+
+The goal is a proxy that tests its own routing changes on real traffic before
+committing to them.
+
+| Version | Goal |
+| --- | --- |
+| 0.1 | Forward requests reliably and explain every routing decision |
+| 0.2 | Try a routing change on a small share of real traffic |
+| 0.3 | Keep or undo the change automatically, based on its results |
+| 0.4 | Show that this works, with published benchmarks and failure tests |
+
+Feature parity with established proxies is not a goal. Progress is tracked in the
+[milestones](https://github.com/ktrubilo9/edge-proxy/milestones).
 
 ## Current Limitations
 

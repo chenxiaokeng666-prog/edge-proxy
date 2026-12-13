@@ -1,0 +1,78 @@
+# Changelog
+
+Notable changes to Edge Proxy, newest first. Versions follow
+[Semantic Versioning](https://semver.org). Before 1.0.0, a minor version may
+change configuration formats and behavior; such changes are listed under
+"Upgrading".
+
+## [0.1.0] - Unreleased
+
+The first preview release: request forwarding, health checks and metrics are now
+reliable, and the proxy can explain where it sent a request.
+
+### Upgrading from 0.1.0-alpha
+
+- **Health check settings have a new format.** `interval_seconds`,
+  `timeout_seconds` and `healthy_threshold` are replaced by `probe`, `schedule`,
+  `thresholds` and others. Copy the `health_check` section of
+  `configs/config.json` and adjust it.
+- **Unknown settings are an error.** The proxy does not start if the
+  configuration contains a setting it does not know.
+- **Rate limits are much stricter.** `rate_per_ip` now means requests per
+  `window_sec`. It used to be applied per second, so 100 requests per 60 seconds
+  allowed 100 every second. Check every enabled policy.
+- **`env:` placeholders in the configuration are no longer supported.** Use
+  concrete backend URLs.
+- **`response_timeout_ms` limits each wait for the backend**, not the whole
+  response. The fixed limit of 30 seconds per request is gone.
+- Domains that differ only in letter case, port or a final dot are rejected as
+  duplicates.
+- Redirects from backends are passed to the client instead of being followed.
+- HTTP upgrades such as WebSocket are answered with 501.
+- Metrics count more failures than before: backend 5xx responses are included.
+  Dashboards and alerts may need new thresholds.
+
+### Added
+
+- `GET /api/decisions` shows why the proxy chose a backend for recent requests.
+- Health checks with a worker pool, thresholds, jitter, recovery backoff and
+  optional passive checks based on real traffic.
+- `reverse_proxy_request_duration_seconds`, a histogram of complete request
+  durations.
+- An OpenAPI description of the admin API and a browsable reference.
+- A benchmark for the load-balancing strategies, described in
+  `docs/benchmark.md`.
+- `-version` for `reverse-proxy` and `admin-api`.
+
+### Fixed
+
+- Responses that break off are no longer passed on as complete.
+- Streamed responses reach the client as they arrive.
+- Base paths in backend URLs and encoded slashes in request paths are kept.
+- Hop-by-hop headers are removed in both directions.
+- `least-connections` respects weights and spreads requests between idle
+  backends.
+- `adaptive` no longer fails with weights of 5 and above, never selects disabled
+  backends, and no longer sends all requests to one backend because of outdated
+  usage data.
+- Connections count as active until the response has been sent.
+- Client disconnects no longer count against a backend.
+- Changed rate limit policies apply to the next request.
+- Host names match regardless of letter case or a final dot, for routing and rate
+  limits alike.
+- Clients can no longer create unlimited metrics by inventing HTTP methods.
+- Both programs finish running requests before they exit.
+
+### Known limitations
+
+- `adaptive` is experimental. It spreads connections less evenly than
+  `least-connections`.
+- See "Current Limitations" in the README for features that are not supported
+  yet.
+
+## [0.1.0-alpha] - 2026-07-14
+
+First public version.
+
+[0.1.0]: https://github.com/ktrubilo9/edge-proxy/compare/v0.1.0-alpha...v0.1.0
+[0.1.0-alpha]: https://github.com/ktrubilo9/edge-proxy/releases/tag/v0.1.0-alpha

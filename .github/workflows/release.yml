@@ -1,0 +1,54 @@
+name: Release
+
+# Builds the archives for a version tag and collects them in a draft release.
+# Publishing the draft is a manual step, described in docs/releasing.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    name: Draft release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      # No build cache: a release must not contain anything another workflow left
+      # behind.
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build archives
+        run: scripts/release/build.sh "$GITHUB_REF_NAME"
+
+      - name: Check the built version
+        run: |
+          tar -xzf release/edge-proxy_*_linux_amd64.tar.gz
+          for command in reverse-proxy admin-api; do
+            test "$(./edge-proxy_*_linux_amd64/$command -version)" = "$GITHUB_REF_NAME"
+          done
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=(--draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file release/notes.md)
+          if [[ $GITHUB_REF_NAME == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" \
+            release/*.tar.gz release/SHA256SUMS

@@ -16,6 +16,7 @@ import (
 	"github.com/ktrubilo9/edge-proxy/internal/admin"
 	"github.com/ktrubilo9/edge-proxy/internal/admin/handler"
 	"github.com/ktrubilo9/edge-proxy/internal/api/adminpb"
+	"github.com/ktrubilo9/edge-proxy/internal/version"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -24,6 +25,10 @@ import (
 const shutdownTimeout = 10 * time.Second
 
 func main() {
+	if version.PrintIfRequested(os.Args[1:], os.Stdout) {
+		return
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
