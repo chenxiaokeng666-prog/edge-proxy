@@ -59,19 +59,16 @@ type recorder struct {
 }
 
 // Record adds the result of a request to the side its client was assigned to, no
-// matter which backend served it in the end.
-func (r *Run) Record(a Assignment, o Observation, now time.Time) {
+// matter which backend served it in the end. It reports whether this ended the
+// trial because its share was exceeded.
+func (r *Run) Record(a Assignment, o Observation, now time.Time) (ended bool) {
 	requests := r.sides[a.Side].add(a.client, o)
-	if a.Side == Trial {
-		r.checkShare(requests, now)
-	}
+	return a.Side == Trial && r.shareExceeded(requests) && r.Finish(ShareExceeded, now)
 }
 
-func (r *Run) checkShare(trialRequests uint64, now time.Time) {
+func (r *Run) shareExceeded(trialRequests uint64) bool {
 	total := trialRequests + r.sides[Current].count()
-	if total >= minRequestsForShare && trialRequests*100 > total*uint64(r.SharePercent)*maxShareFactor {
-		r.Finish(ShareExceeded, now)
-	}
+	return total >= minRequestsForShare && trialRequests*100 > total*uint64(r.SharePercent)*maxShareFactor
 }
 
 func (s *recorder) count() uint64 {

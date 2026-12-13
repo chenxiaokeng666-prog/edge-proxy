@@ -6,6 +6,7 @@ import (
 	"github.com/ktrubilo9/edge-proxy/internal/lb"
 	"github.com/ktrubilo9/edge-proxy/internal/logger"
 	"github.com/ktrubilo9/edge-proxy/internal/metrics"
+	"github.com/ktrubilo9/edge-proxy/internal/trial"
 	"github.com/ktrubilo9/edge-proxy/internal/view"
 	"net"
 	"net/http"
@@ -21,6 +22,9 @@ type RuntimeState struct {
 	Snapshot     *config.Snapshot
 	HTTPClient   *http.Client
 	LoadBalancer lb.LoadBalancer
+	// Trial is the running or most recent trial, nil if there was none. Use
+	// ActiveTrial to route requests.
+	Trial *trial.Run
 
 	backendStatuses map[string]*BackendStatus
 }
@@ -358,6 +362,8 @@ func (rt *Runtime) applyUpdate(mutate func() error) error {
 
 	statuses := rt.statuses.Reconcile(snapshot.Raw.Backends)
 	next := rt.buildRuntimeState(previous, snapshot, statuses)
+	next.Trial = previous.Trial
+	endOutdatedTrial(next.Trial, previous.Snapshot, snapshot)
 
 	rt.registerBackendMetrics(snapshot)
 

@@ -58,6 +58,11 @@ type Decision struct {
 	Strategy  string
 	Attempt   int // 1 for the first attempt, 2 for a retry
 
+	// Set if the route was part of a trial. The side is the one the client was
+	// assigned to, even if a backend of the other side had to step in.
+	TrialID   string
+	TrialSide string
+
 	BackendID  string // empty if none was chosen
 	Candidates []lb.Candidate
 	Excluded   []Excluded

@@ -45,6 +45,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 
 		var targetBackends []string
 		var pathRoute *config.PathRoute
+		backendsFrom := "" // path of the route that targetBackends belong to
 		longestPathMatch := -1
 		vhost := snapshot.VirtualHostForHost(r.Host)
 		if vhost != nil {
@@ -57,6 +58,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 					longestPathMatch = len(pr.Path)
 					if len(pr.BackendIDs) > 0 {
 						targetBackends = pr.BackendIDs
+						backendsFrom = pr.Path
 					}
 				}
 			}
@@ -112,24 +114,28 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 			routing.Route = pathRoute.Path
 		}
 
-		var backends []*config.BackendConfig
-		for _, backendID := range targetBackends {
-			b := snapshot.BackendsById[backendID]
-			if b == nil {
-				continue
+		trialReq := joinTrial(current, r, vhost, backendsFrom, start)
+		trialReq.describe(&routing)
+		// Deferred so that aborted responses, which end in a panic, count as well.
+		defer trialReq.record()
+
+		var backends, rescuers []*config.BackendConfig
+		if trialReq.usesTrialBackends() {
+			backends, routing.Excluded = availableBackends(current, trialReq.run.TrialBackendIDs)
+			// The current backends step in if those of the trial cannot answer.
+			var excluded []decision.Excluded
+			rescuers, excluded = availableBackends(current, targetBackends)
+			if len(backends) == 0 {
+				trialReq.observe(decision.NoBackend, "", 0, 0)
+				backends, rescuers = rescuers, nil
+				routing.Excluded = append(routing.Excluded, excluded...)
 			}
-			if !b.Enabled {
-				routing.Excluded = append(routing.Excluded, decision.Excluded{BackendID: b.Id, Reason: decision.Disabled})
-				continue
-			}
-			if status, ok := current.BackendStatus(b.Id); ok && status.IsActive() {
-				backends = append(backends, b)
-			} else {
-				routing.Excluded = append(routing.Excluded, decision.Excluded{BackendID: b.Id, Reason: decision.Unhealthy})
-			}
+		} else {
+			backends, routing.Excluded = availableBackends(current, targetBackends)
 		}
 
 		if len(backends) == 0 {
+			trialReq.observe(decision.NoBackend, "", 0, 0)
 			routing.Time = time.Now()
 			routing.Attempt = 1
 			routing.Outcome = decision.NoBackend
@@ -161,7 +167,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 			}()
 		}
 
-		resp, backend, latency, err := executeProxyRequest(state, current, r, upload, pathRoute, host, requestID, backends, routing)
+		resp, backend, latency, err := executeProxyRequest(state, current, r, upload, pathRoute, host, requestID, backends, rescuers, routing, trialReq)
 		if upload != nil {
 			upload.closeUnfinishedUpload(w.Header())
 		}
@@ -229,6 +235,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 
 		if writeErr != nil || (readErr != nil && r.Context().Err() != nil) {
 			fields["error_type"] = "client_closed"
+			trialReq.clientLeft()
 			state.Metrics.RecordRequestCanceled(backend.URL)
 			logger.Info("Client disconnected before the response was complete", fields)
 			return
@@ -236,6 +243,7 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		if readErr != nil {
 			fields["error_type"] = "upstream_body"
 			fields["error"] = readErr.Error()
+			trialReq.bodyBroken()
 			state.Metrics.RecordRequestEnd(backend.URL, latencyMs, true, http.StatusBadGateway)
 			logger.Error("Backend response ended early after headers were sent", fields)
 			// The status line is already on the wire. Returning normally would
@@ -249,6 +257,27 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 		state.Metrics.RecordRequestEnd(backend.URL, latencyMs, resp.StatusCode >= http.StatusInternalServerError, int32(resp.StatusCode))
 		logger.LogRequest(start, "", r.Method, originalPath, resp.StatusCode, backend.URL, duration, "", fields)
 	}
+}
+
+// availableBackends returns the enabled and healthy backends, and why the others
+// were left out.
+func availableBackends(current *runtime.RuntimeState, ids []string) (available []*config.BackendConfig, excluded []decision.Excluded) {
+	for _, id := range ids {
+		b := current.Snapshot.BackendsById[id]
+		if b == nil {
+			continue
+		}
+		if !b.Enabled {
+			excluded = append(excluded, decision.Excluded{BackendID: b.Id, Reason: decision.Disabled})
+			continue
+		}
+		if status, ok := current.BackendStatus(b.Id); ok && status.IsActive() {
+			available = append(available, b)
+		} else {
+			excluded = append(excluded, decision.Excluded{BackendID: b.Id, Reason: decision.Unhealthy})
+		}
+	}
+	return available, excluded
 }
 
 func pathRouteMatches(requestPath string, routePath string) bool {
@@ -280,7 +309,8 @@ func newRequestID() string {
 
 // executeProxyRequest returns the response together with the backend that gave the
 // final result and how long that backend took. Time lost on an earlier attempt is
-// charged to the backend that failed.
+// charged to the backend that failed. If rescuers are given, they serve the retry
+// instead of the remaining backends.
 func executeProxyRequest(
 	state *runtime.Runtime,
 	current *runtime.RuntimeState,
@@ -290,7 +320,9 @@ func executeProxyRequest(
 	host string,
 	requestID string,
 	backends []*config.BackendConfig,
+	rescuers []*config.BackendConfig,
 	routing decision.Decision,
+	trialReq *trialRequest,
 ) (*http.Response, *config.BackendConfig, time.Duration, error) {
 	retryable := isRetryableRequest(original)
 	candidates := append([]*config.BackendConfig(nil), backends...)
@@ -307,6 +339,7 @@ func executeProxyRequest(
 		routing.Candidates = considered
 		if err != nil {
 			routing.Outcome = decision.NoBackend
+			trialReq.observe(routing.Outcome, "", 0, 0)
 			state.Decisions.Add(routing)
 			return nil, lastBackend, latency, fmt.Errorf("select backend: %w", err)
 		}
@@ -323,6 +356,7 @@ func executeProxyRequest(
 		routing.BackendID = backend.Id
 		routing.Latency = latency
 		routing.Outcome, routing.StatusCode = attemptOutcome(resp, err)
+		trialReq.observe(routing.Outcome, backend.Id, routing.StatusCode, latency)
 		state.Decisions.Add(routing)
 		if err == nil {
 			return resp, backend, latency, nil
@@ -335,6 +369,9 @@ func executeProxyRequest(
 
 		// A retry is allowed only when the request can be replayed safely. Remove
 		// the failed peer so the load balancer cannot select it twice.
+		if len(rescuers) > 0 {
+			candidates = rescuers
+		}
 		candidates = filterOutBackend(candidates, backend.Id)
 		if len(candidates) == 0 {
 			break
@@ -410,7 +447,7 @@ func doProxyRequest(
 
 	// ClientIPResolver has already replaced any untrusted forwarding chain with
 	// one resolved address. Preserve that value while filtering client headers.
-	forwardedFor := req.Header.Get("X-Forwarded-For")
+	forwardedFor := clientAddress(original)
 	removeHopByHopHeaders(req.Header)
 	// Request.Clone also copies connection framing stored outside Header.
 	// Reset it so the upstream transport chooses framing for its own connection.
@@ -424,10 +461,6 @@ func doProxyRequest(
 	req.Header.Set("X-Request-ID", requestID)
 	req.Header.Set("X-Forwarded-Host", host)
 	req.Header.Set("X-Forwarded-Proto", forwardedProto(original))
-	if forwardedFor == "" {
-		ip, _, _ := net.SplitHostPort(original.RemoteAddr)
-		forwardedFor = ip
-	}
 	req.Header.Set("X-Forwarded-For", forwardedFor)
 
 	state.Metrics.IncrementActiveConnections(backend.URL)

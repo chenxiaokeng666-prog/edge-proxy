@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 )
 
@@ -183,6 +184,31 @@ func (s *Service) RemoveVirtualHost(domain string) error {
 				next.VirtualHosts = append(next.VirtualHosts[:i], next.VirtualHosts[i+1:]...)
 				return nil
 			}
+		}
+		return fmt.Errorf("virtual host does not exist in config: %s", domain)
+	})
+}
+
+// SetRouteBackends replaces the backends of a path route or, with an empty path,
+// those of the virtual host itself.
+func (s *Service) SetRouteBackends(domain, path string, backendIDs []string) error {
+	return s.update(func(next *FullConfig) error {
+		for i := range next.VirtualHosts {
+			vhost := &next.VirtualHosts[i]
+			if NormalizeHost(vhost.Domain) != NormalizeHost(domain) {
+				continue
+			}
+			if path == "" {
+				vhost.BackendIDs = slices.Clone(backendIDs)
+				return nil
+			}
+			for j := range vhost.PathRoutes {
+				if vhost.PathRoutes[j].Path == path {
+					vhost.PathRoutes[j].BackendIDs = slices.Clone(backendIDs)
+					return nil
+				}
+			}
+			return fmt.Errorf("path route not found: %s", path)
 		}
 		return fmt.Errorf("virtual host does not exist in config: %s", domain)
 	})
