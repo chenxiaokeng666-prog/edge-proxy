@@ -1,7 +1,7 @@
 # Design: trials (v0.2.0)
 
-Status: accepted, in progress. `internal/trial` exists, but the proxy does not use
-it yet.
+Status: accepted, in progress. The proxy can run trials, but there is no admin
+API to start one yet.
 
 A trial sends a small share of one route's real traffic to different backends and
 compares the results with the current ones. In v0.2.0 a person decides whether to
@@ -128,10 +128,14 @@ only received a small share, which can make them look faster than they will be.
 
 Configuration changes are never blocked, as an operator may need them in an
 emergency. A trial ends with `config_changed` when a change affects what it
-compares: the backends of the route, the URL, weight or enabled state of a backend
-involved, the strategy, or the timeouts. Disabling the trial backend is therefore
-also a quick way to end a trial. An expired trial can only be kept while none of
-this has changed.
+compares: the backends or path routes of the host, the URL, weight or enabled state
+of a backend involved, the strategy, or the timeouts. All routes of the host count,
+because another route can take requests away from the tested one. Disabling the
+trial backend is therefore also a quick way to end a trial. An expired trial can
+only be kept while none of this has changed.
+
+A trial cannot be kept while none of its backends is healthy, as that would take
+the route down.
 
 Results stay readable until the next trial or a restart.
 
