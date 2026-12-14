@@ -21,7 +21,7 @@ func (s *AdminGRPCServer) SetServerConfig(ctx context.Context, cfg *adminpb.Serv
 	}
 
 	if err := s.Runtime.UpdateServerConfig(cfg.ProxyPort, cfg.AdminGrpcPort); err != nil {
-		return fail(err.Error()), nil
+		return resourceMutationFailure(err)
 	}
 	return success("Server config updated"), nil
 }
@@ -35,7 +35,7 @@ func (s *AdminGRPCServer) SetLoadBalancer(ctx context.Context, cfg *adminpb.Load
 		return fail("load balancer strategy is required"), nil
 	}
 	if err := s.Runtime.UpdateLoadBalancerConfig(cfg.Strategy); err != nil {
-		return fail(err.Error()), nil
+		return resourceMutationFailure(err)
 	}
 	return success("Load balancer config updated"), nil
 }

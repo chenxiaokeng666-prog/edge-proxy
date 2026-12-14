@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -152,7 +151,7 @@ func HandleSecurityConfigGet(proxyClient adminpb.ProxyAdminClient) http.HandlerF
 		req := &adminpb.GetVirtualHostRequest{Domain: domain}
 		resp, err := proxyClient.GetVirtualHostSecurity(ctx, req)
 		if err != nil {
-			http.Error(w, "Failed to get security config: "+err.Error(), http.StatusInternalServerError)
+			respondAdminRPCError(w, "Failed to get security config", err)
 			return
 		}
 		respondJSON(w, resp)
@@ -172,15 +171,15 @@ func HandleSecurityConfigUpdate(proxyClient adminpb.ProxyAdminClient) http.Handl
 		logRequest(r)
 
 		var req adminpb.SetVirtualHostSecurityPolicyRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "Invalid request body: "+err.Error(), http.StatusBadRequest)
+		if err := decodeAdminJSON(r.Body, &req); err != nil {
+			respondAdminJSONError(w, err)
 			return
 		}
 		req.Domain = domain
 
 		resp, err := proxyClient.SetVirtualHostSecurityPolicy(ctx, &req)
 		if err != nil {
-			http.Error(w, "Failed to update security config: "+err.Error(), http.StatusInternalServerError)
+			respondAdminRPCError(w, "Failed to update security config", err)
 			return
 		}
 		if !resp.Success {
@@ -200,7 +199,7 @@ func HandlePoliciesList(proxyClient adminpb.ProxyAdminClient) http.HandlerFunc {
 
 		resp, err := proxyClient.GetPolicies(ctx, &adminpb.Empty{})
 		if err != nil {
-			http.Error(w, "Failed to get policies: "+err.Error(), http.StatusInternalServerError)
+			respondAdminRPCError(w, "Failed to get policies", err)
 			return
 		}
 		respondJSON(w, resp.Policies)
@@ -214,8 +213,8 @@ func HandlePolicyUpsert(proxyClient adminpb.ProxyAdminClient) http.HandlerFunc {
 		logRequest(r)
 
 		var policy adminpb.SecurityPolicy
-		if err := json.NewDecoder(r.Body).Decode(&policy); err != nil {
-			http.Error(w, "Invalid request body: "+err.Error(), http.StatusBadRequest)
+		if err := decodeAdminJSON(r.Body, &policy); err != nil {
+			respondAdminJSONError(w, err)
 			return
 		}
 		if pathID := r.PathValue("id"); pathID != "" {
@@ -224,7 +223,7 @@ func HandlePolicyUpsert(proxyClient adminpb.ProxyAdminClient) http.HandlerFunc {
 
 		resp, err := proxyClient.UpsertPolicy(ctx, &adminpb.UpsertPolicyRequest{Policy: &policy})
 		if err != nil {
-			http.Error(w, "Failed to upsert policy: "+err.Error(), http.StatusInternalServerError)
+			respondAdminRPCError(w, "Failed to upsert policy", err)
 			return
 		}
 		if !resp.Success {

@@ -63,7 +63,7 @@ func (s *AdminGRPCServer) SetVirtualHostSecurityPolicy(ctx context.Context, req 
 		return fail("domain and policy_id are required"), nil
 	}
 	if err := s.Runtime.SetVirtualHostSecurityPolicy(req.Domain, req.PolicyId); err != nil {
-		return fail(err.Error()), nil
+		return resourceMutationFailure(err)
 	}
 	return success("virtual host security policy updated"), nil
 }
@@ -77,7 +77,7 @@ func (s *AdminGRPCServer) UpsertPolicy(ctx context.Context, req *adminpb.UpsertP
 		return fail("policy is required"), nil
 	}
 	if err := s.Runtime.UpsertPolicy(SecurityPolicyFromPB(req.Policy)); err != nil {
-		return fail(err.Error()), nil
+		return resourceMutationFailure(err)
 	}
 	return success("security policy saved"), nil
 }

@@ -41,10 +41,11 @@ func TestNewAdminGRPCServerCreatesAuthenticatedServer(t *testing.T) {
 	server.Stop()
 }
 
-func TestBackendAndVirtualHostRPCFailures(t *testing.T) {
+func TestAdminRPCFailures(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "config.json")
 	const config = `{
-		"backends": [{"id": "backend-1", "url": "http://backend-a:8080", "weight": 1, "enabled": true}]
+		"backends": [{"id": "backend-1", "url": "http://backend-a:8080", "weight": 1, "enabled": true}],
+		"virtual_hosts": [{"domain": "saved.example.local", "backend_ids": ["backend-1"]}]
 	}`
 	if err := os.WriteFile(configPath, []byte(config), 0600); err != nil {
 		t.Fatal(err)
@@ -85,4 +86,25 @@ func TestBackendAndVirtualHostRPCFailures(t *testing.T) {
 			t.Errorf("AddVirtualHost status = %s, want %s", got, codes.Internal)
 		}
 	})
+
+	for name, save := range map[string]func() (*adminpb.BasicResponse, error){
+		"SetServerConfig": func() (*adminpb.BasicResponse, error) {
+			return server.SetServerConfig(ctx, &adminpb.ServerConfig{ProxyPort: 9000})
+		},
+		"SetLoadBalancer": func() (*adminpb.BasicResponse, error) {
+			return server.SetLoadBalancer(ctx, &adminpb.LoadBalancerConfig{Strategy: "adaptive"})
+		},
+		"SetVirtualHostSecurityPolicy": func() (*adminpb.BasicResponse, error) {
+			return server.SetVirtualHostSecurityPolicy(ctx, &adminpb.SetVirtualHostSecurityPolicyRequest{Domain: "saved.example.local", PolicyId: "default"})
+		},
+		"UpsertPolicy": func() (*adminpb.BasicResponse, error) {
+			return server.UpsertPolicy(ctx, &adminpb.UpsertPolicyRequest{Policy: &adminpb.SecurityPolicy{Id: "strict"}})
+		},
+	} {
+		t.Run(name+" persistence failure", func(t *testing.T) {
+			if resp, err := save(); status.Code(err) != codes.Internal {
+				t.Errorf("response = %v, error = %v, want code %s", resp, err, codes.Internal)
+			}
+		})
+	}
 }
