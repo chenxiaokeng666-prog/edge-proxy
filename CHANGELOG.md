@@ -5,7 +5,7 @@ Notable changes to Edge Proxy, newest first. Versions follow
 change configuration formats and behavior; such changes are listed under
 "Upgrading".
 
-## [0.1.1] - Unreleased
+## [0.1.1] - 2026-12-14
 
 ### Fixed
 
