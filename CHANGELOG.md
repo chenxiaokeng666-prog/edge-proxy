@@ -14,6 +14,9 @@ change configuration formats and behavior; such changes are listed under
   restarted. A backend without active requests now always has a chance of up to 2%
   to be chosen.
 - The first failure of a backend no longer counts as an error rate of 100%.
+- A path route without backends always uses those of its virtual host. If a
+  shorter matching route was listed first, its backends were used instead. Check
+  hosts that combine both kinds of routes before you upgrade.
 
 ## [0.1.0] - 2026-12-13
 

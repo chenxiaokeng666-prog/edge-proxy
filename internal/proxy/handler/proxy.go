@@ -56,9 +56,11 @@ func ProxyHandler(state *runtime.Runtime) http.HandlerFunc {
 				if pathRouteMatches(r.URL.Path, pr.Path) && len(pr.Path) > longestPathMatch {
 					pathRoute = pr
 					longestPathMatch = len(pr.Path)
+					// Without backends of its own, a route uses those of the virtual
+					// host, not those of a shorter route that matched before.
+					targetBackends, backendsFrom = vhost.BackendIDs, ""
 					if len(pr.BackendIDs) > 0 {
-						targetBackends = pr.BackendIDs
-						backendsFrom = pr.Path
+						targetBackends, backendsFrom = pr.BackendIDs, pr.Path
 					}
 				}
 			}

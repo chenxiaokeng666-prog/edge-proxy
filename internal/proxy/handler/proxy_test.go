@@ -18,6 +18,7 @@ import (
 	"github.com/ktrubilo9/edge-proxy/internal/lb"
 	"github.com/ktrubilo9/edge-proxy/internal/proxy/runtime"
 	"github.com/ktrubilo9/edge-proxy/internal/testutil"
+	"github.com/ktrubilo9/edge-proxy/internal/trial"
 )
 
 type stubLoadBalancer struct {
@@ -790,5 +791,36 @@ func TestProxyHandlerPassiveHealthDeactivatesFailingBackend(t *testing.T) {
 	}
 	if status.IsActive() {
 		t.Fatal("passive health did not deactivate failing backend")
+	}
+}
+
+func TestProxyHandlerRouteWithoutBackendsUsesThoseOfHost(t *testing.T) {
+	cfg := forwardingTestConfig(
+		&config.BackendConfig{Id: "host", URL: startBackend(t, answering(200, "host")).URL, Weight: 1, Enabled: true},
+		&config.BackendConfig{Id: "root", URL: startBackend(t, answering(200, "root")).URL, Weight: 1, Enabled: true},
+		&config.BackendConfig{Id: "trial", URL: startBackend(t, answering(200, "trial")).URL, Weight: 1, Enabled: true},
+	)
+	cfg.VirtualHosts[0].BackendIDs = []string{"host"}
+	root := config.PathRoute{Path: "/", BackendIDs: []string{"root"}}
+	api := config.PathRoute{Path: "/api"}
+
+	for name, routes := range map[string][]config.PathRoute{
+		"shorter route first": {root, api},
+		"longer route first":  {api, root},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg.VirtualHosts[0].PathRoutes = routes
+			rt := newTestRuntime(t, cfg)
+			for path, want := range map[string]string{"/api/users": "host", "/other": "root"} {
+				if got := sendAs(rt, "192.0.2.1", http.MethodGet, path).Body.String(); got != want {
+					t.Errorf("%s was served by %s, want %s", path, got, want)
+				}
+			}
+
+			run := startHandlerTrial(t, rt, "")
+			if got := sendAs(rt, clientOn(t, run, trial.Trial), http.MethodGet, "/api/users").Body.String(); got != "trial" {
+				t.Errorf("a trial of the host was served by %s", got)
+			}
+		})
 	}
 }
