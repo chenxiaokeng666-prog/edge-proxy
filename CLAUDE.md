@@ -100,7 +100,7 @@ The change crosses several layers: `admin.proto` → generated code → `interna
 
 - `docs/openapi_test.go` parses the routes in `cmd/admin-api` and fails unless `docs/openapi.yaml` matches. Update its `expectedAdminRouteCount` too.
 - gRPC mutations report rejected changes as `BasicResponse{Success: false, Error: ...}` with a nil Go error. `clientErrorStatus` then picks the HTTP status by matching that message ("not found" or the `... does not exist in config:` prefixes → 404, "already exists" → 409, otherwise 400), so error wording is part of the API's behavior.
-- Backend and virtual host CRUD handlers go through `resourceMutationFailure`, which turns `config.ErrPersistence` (the change was valid but could not be saved) into a gRPC `Internal` error, and `respondAdminRPCError`, which maps gRPC codes to HTTP statuses. The security, server and load balancer endpoints do not use either helper: a failed save there comes back as a 400, and any gRPC error as a 500.
+- All mutations go through `resourceMutationFailure`, which turns `config.ErrPersistence` (the change was valid but could not be saved) into a gRPC `Internal` error. The HTTP handlers use `respondAdminRPCError`, which maps gRPC codes to HTTP statuses, and `decodeAdminJSON` for request bodies.
 
 ## Project rules
 

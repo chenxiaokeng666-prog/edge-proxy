@@ -17,6 +17,9 @@ change configuration formats and behavior; such changes are listed under
 - A path route without backends always uses those of its virtual host. If a
   shorter matching route was listed first, its backends were used instead. Check
   hosts that combine both kinds of routes before you upgrade.
+- The admin API answers 500 instead of 400 if server, load balancer or security
+  settings cannot be saved, 404 instead of 500 for the security settings of an
+  unknown host, and 413 instead of 400 if such a request is too large.
 
 ## [0.1.0] - 2026-12-13
 

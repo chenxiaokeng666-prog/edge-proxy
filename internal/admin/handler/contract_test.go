@@ -85,7 +85,7 @@ func assertJSON(t *testing.T, got, want string) {
 	}
 }
 
-// Embed the interface for RPCs outside the backend and virtual-host tests.
+// Embed the interface for RPCs that no test uses.
 type fakeAdminClient struct {
 	adminpb.ProxyAdminClient
 	t      *testing.T
@@ -151,4 +151,24 @@ func (f *fakeAdminClient) RemoveVirtualHost(_ context.Context, req *adminpb.Remo
 
 func (f *fakeAdminClient) GetDecisions(_ context.Context, req *adminpb.GetDecisionsRequest, _ ...grpc.CallOption) (*adminpb.GetDecisionsResponse, error) {
 	return fakeReply[*adminpb.GetDecisionsResponse](f, "GetDecisions", req)
+}
+
+func (f *fakeAdminClient) SetServerConfig(_ context.Context, req *adminpb.ServerConfig, _ ...grpc.CallOption) (*adminpb.BasicResponse, error) {
+	return fakeReply[*adminpb.BasicResponse](f, "SetServerConfig", req)
+}
+
+func (f *fakeAdminClient) SetLoadBalancer(_ context.Context, req *adminpb.LoadBalancerConfig, _ ...grpc.CallOption) (*adminpb.BasicResponse, error) {
+	return fakeReply[*adminpb.BasicResponse](f, "SetLoadBalancer", req)
+}
+
+func (f *fakeAdminClient) SetVirtualHostSecurityPolicy(_ context.Context, req *adminpb.SetVirtualHostSecurityPolicyRequest, _ ...grpc.CallOption) (*adminpb.BasicResponse, error) {
+	return fakeReply[*adminpb.BasicResponse](f, "SetVirtualHostSecurityPolicy", req)
+}
+
+func (f *fakeAdminClient) UpsertPolicy(_ context.Context, req *adminpb.UpsertPolicyRequest, _ ...grpc.CallOption) (*adminpb.BasicResponse, error) {
+	return fakeReply[*adminpb.BasicResponse](f, "UpsertPolicy", req)
+}
+
+func (f *fakeAdminClient) GetVirtualHostSecurity(_ context.Context, req *adminpb.GetVirtualHostRequest, _ ...grpc.CallOption) (*adminpb.VirtualHostSecurityResponse, error) {
+	return fakeReply[*adminpb.VirtualHostSecurityResponse](f, "GetVirtualHostSecurity", req)
 }

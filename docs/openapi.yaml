@@ -374,6 +374,8 @@ paths:
                 $ref: "#/components/schemas/VirtualHostSecurity"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
         "500":
           $ref: "#/components/responses/InternalError"
     put:
@@ -402,6 +404,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "500":
