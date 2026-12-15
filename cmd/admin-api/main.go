@@ -109,6 +109,12 @@ func run(ctx context.Context) error {
 	// Observability
 	mux.HandleFunc("GET /api/decisions", handler.HandleDecisionsList(proxyClient))
 
+	// Trials
+	mux.HandleFunc("POST /api/trial", handler.HandleTrialStart(proxyClient))
+	mux.HandleFunc("GET /api/trial", handler.HandleTrialGet(proxyClient))
+	mux.HandleFunc("POST /api/trial/{id}/keep", handler.HandleTrialKeep(proxyClient))
+	mux.HandleFunc("POST /api/trial/{id}/stop", handler.HandleTrialStop(proxyClient))
+
 	handlerWithAuth := admin.NewAuthMiddleware(authEnabled, adminToken, mux)
 	handlerWithCORS := corsMiddleware(handlerWithAuth)
 	handlerWithBodyLimit := http.MaxBytesHandler(handlerWithCORS, 1<<20)

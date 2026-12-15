@@ -48,6 +48,7 @@ OpenAPI document so route changes cannot silently leave the contract behind.
 | Server config | `GET, PUT /api/config/server` |
 | Load balancer | `GET, PUT /api/config/lb` |
 | Routing decisions | `GET /api/decisions` |
+| Trials | `GET, POST /api/trial`; `POST /api/trial/{id}/keep`; `POST /api/trial/{id}/stop` |
 
 The generated **API Reference** tab contains schemas, examples, response
 codes, and ready-to-adapt cURL, Go, JavaScript, and Python requests.

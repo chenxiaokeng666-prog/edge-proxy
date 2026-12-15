@@ -47,6 +47,15 @@ func TestGetDecisions(t *testing.T) {
 		t.Errorf("candidates = %v and %v", a, b)
 	}
 
+	if got.TrialId != "" || got.TrialSide != "" {
+		t.Errorf("decision without a trial has trial fields: %v", got)
+	}
+	log.Add(decision.Decision{BackendID: "b", TrialID: "4f2a", TrialSide: "trial"})
+	response, err = server.GetDecisions(t.Context(), &adminpb.GetDecisionsRequest{BackendId: "b"})
+	if err != nil || len(response.Decisions) != 1 || response.Decisions[0].TrialId != "4f2a" || response.Decisions[0].TrialSide != "trial" {
+		t.Errorf("decision of a trial = %v, %v", response, err)
+	}
+
 	for _, limit := range []int32{-1, maxDecisionLimit + 1} {
 		if _, err := server.GetDecisions(t.Context(), &adminpb.GetDecisionsRequest{Limit: limit}); status.Code(err) != codes.InvalidArgument {
 			t.Errorf("limit %d: error = %v, want InvalidArgument", limit, err)

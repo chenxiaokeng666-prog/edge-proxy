@@ -36,6 +36,10 @@ const (
 	ProxyAdmin_GetLoadBalancer_FullMethodName              = "/admin.ProxyAdmin/GetLoadBalancer"
 	ProxyAdmin_SetLoadBalancer_FullMethodName              = "/admin.ProxyAdmin/SetLoadBalancer"
 	ProxyAdmin_GetDecisions_FullMethodName                 = "/admin.ProxyAdmin/GetDecisions"
+	ProxyAdmin_StartTrial_FullMethodName                   = "/admin.ProxyAdmin/StartTrial"
+	ProxyAdmin_GetTrial_FullMethodName                     = "/admin.ProxyAdmin/GetTrial"
+	ProxyAdmin_KeepTrial_FullMethodName                    = "/admin.ProxyAdmin/KeepTrial"
+	ProxyAdmin_StopTrial_FullMethodName                    = "/admin.ProxyAdmin/StopTrial"
 	ProxyAdmin_GetPolicies_FullMethodName                  = "/admin.ProxyAdmin/GetPolicies"
 	ProxyAdmin_UpsertPolicy_FullMethodName                 = "/admin.ProxyAdmin/UpsertPolicy"
 	ProxyAdmin_GetMetrics_FullMethodName                   = "/admin.ProxyAdmin/GetMetrics"
@@ -66,6 +70,11 @@ type ProxyAdminClient interface {
 	GetLoadBalancer(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*LoadBalancerConfig, error)
 	SetLoadBalancer(ctx context.Context, in *LoadBalancerConfig, opts ...grpc.CallOption) (*BasicResponse, error)
 	GetDecisions(ctx context.Context, in *GetDecisionsRequest, opts ...grpc.CallOption) (*GetDecisionsResponse, error)
+	// trials
+	StartTrial(ctx context.Context, in *StartTrialRequest, opts ...grpc.CallOption) (*StartTrialResponse, error)
+	GetTrial(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*Trial, error)
+	KeepTrial(ctx context.Context, in *TrialRequest, opts ...grpc.CallOption) (*BasicResponse, error)
+	StopTrial(ctx context.Context, in *TrialRequest, opts ...grpc.CallOption) (*BasicResponse, error)
 	// security
 	GetPolicies(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*GetPoliciesResponse, error)
 	UpsertPolicy(ctx context.Context, in *UpsertPolicyRequest, opts ...grpc.CallOption) (*BasicResponse, error)
@@ -251,6 +260,46 @@ func (c *proxyAdminClient) GetDecisions(ctx context.Context, in *GetDecisionsReq
 	return out, nil
 }
 
+func (c *proxyAdminClient) StartTrial(ctx context.Context, in *StartTrialRequest, opts ...grpc.CallOption) (*StartTrialResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartTrialResponse)
+	err := c.cc.Invoke(ctx, ProxyAdmin_StartTrial_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *proxyAdminClient) GetTrial(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*Trial, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Trial)
+	err := c.cc.Invoke(ctx, ProxyAdmin_GetTrial_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *proxyAdminClient) KeepTrial(ctx context.Context, in *TrialRequest, opts ...grpc.CallOption) (*BasicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BasicResponse)
+	err := c.cc.Invoke(ctx, ProxyAdmin_KeepTrial_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *proxyAdminClient) StopTrial(ctx context.Context, in *TrialRequest, opts ...grpc.CallOption) (*BasicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BasicResponse)
+	err := c.cc.Invoke(ctx, ProxyAdmin_StopTrial_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *proxyAdminClient) GetPolicies(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*GetPoliciesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetPoliciesResponse)
@@ -306,6 +355,11 @@ type ProxyAdminServer interface {
 	GetLoadBalancer(context.Context, *Empty) (*LoadBalancerConfig, error)
 	SetLoadBalancer(context.Context, *LoadBalancerConfig) (*BasicResponse, error)
 	GetDecisions(context.Context, *GetDecisionsRequest) (*GetDecisionsResponse, error)
+	// trials
+	StartTrial(context.Context, *StartTrialRequest) (*StartTrialResponse, error)
+	GetTrial(context.Context, *Empty) (*Trial, error)
+	KeepTrial(context.Context, *TrialRequest) (*BasicResponse, error)
+	StopTrial(context.Context, *TrialRequest) (*BasicResponse, error)
 	// security
 	GetPolicies(context.Context, *Empty) (*GetPoliciesResponse, error)
 	UpsertPolicy(context.Context, *UpsertPolicyRequest) (*BasicResponse, error)
@@ -371,6 +425,18 @@ func (UnimplementedProxyAdminServer) SetLoadBalancer(context.Context, *LoadBalan
 }
 func (UnimplementedProxyAdminServer) GetDecisions(context.Context, *GetDecisionsRequest) (*GetDecisionsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetDecisions not implemented")
+}
+func (UnimplementedProxyAdminServer) StartTrial(context.Context, *StartTrialRequest) (*StartTrialResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StartTrial not implemented")
+}
+func (UnimplementedProxyAdminServer) GetTrial(context.Context, *Empty) (*Trial, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetTrial not implemented")
+}
+func (UnimplementedProxyAdminServer) KeepTrial(context.Context, *TrialRequest) (*BasicResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method KeepTrial not implemented")
+}
+func (UnimplementedProxyAdminServer) StopTrial(context.Context, *TrialRequest) (*BasicResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StopTrial not implemented")
 }
 func (UnimplementedProxyAdminServer) GetPolicies(context.Context, *Empty) (*GetPoliciesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetPolicies not implemented")
@@ -708,6 +774,78 @@ func _ProxyAdmin_GetDecisions_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProxyAdmin_StartTrial_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartTrialRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProxyAdminServer).StartTrial(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProxyAdmin_StartTrial_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProxyAdminServer).StartTrial(ctx, req.(*StartTrialRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProxyAdmin_GetTrial_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProxyAdminServer).GetTrial(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProxyAdmin_GetTrial_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProxyAdminServer).GetTrial(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProxyAdmin_KeepTrial_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TrialRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProxyAdminServer).KeepTrial(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProxyAdmin_KeepTrial_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProxyAdminServer).KeepTrial(ctx, req.(*TrialRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProxyAdmin_StopTrial_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TrialRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProxyAdminServer).StopTrial(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProxyAdmin_StopTrial_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProxyAdminServer).StopTrial(ctx, req.(*TrialRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ProxyAdmin_GetPolicies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(Empty)
 	if err := dec(in); err != nil {
@@ -836,6 +974,22 @@ var ProxyAdmin_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetDecisions",
 			Handler:    _ProxyAdmin_GetDecisions_Handler,
+		},
+		{
+			MethodName: "StartTrial",
+			Handler:    _ProxyAdmin_StartTrial_Handler,
+		},
+		{
+			MethodName: "GetTrial",
+			Handler:    _ProxyAdmin_GetTrial_Handler,
+		},
+		{
+			MethodName: "KeepTrial",
+			Handler:    _ProxyAdmin_KeepTrial_Handler,
+		},
+		{
+			MethodName: "StopTrial",
+			Handler:    _ProxyAdmin_StopTrial_Handler,
 		},
 		{
 			MethodName: "GetPolicies",
