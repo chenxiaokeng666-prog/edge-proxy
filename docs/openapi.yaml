@@ -1298,8 +1298,9 @@ components:
           required: [estimate, low, high]
           description: |
             How much higher the error rate of the trial is, with a 95% interval.
-            Missing while one side has no usable requests. It assumes independent
-            requests; with few clients the true uncertainty is larger.
+            Missing while one side has no usable requests. It takes into account
+            that requests of one client are related, so few clients give a wider
+            interval.
           properties:
             estimate:
               type: number
