@@ -56,6 +56,7 @@ type recorder struct {
 	perBackend  map[string]uint64
 	clients     map[uint64]struct{}
 	latency     latencyHistogram
+	groups      [clientGroups]clientGroup
 }
 
 // Record adds the result of a request to the side its client was assigned to, no
@@ -92,6 +93,7 @@ func (s *recorder) add(client uint64, o Observation) (requests uint64) {
 	if o.BackendID != "" {
 		s.perBackend[o.BackendID]++
 	}
+	errorsBefore := s.errors.Total()
 
 	switch o.Outcome {
 	case decision.ClientGone:
@@ -112,6 +114,12 @@ func (s *recorder) add(client uint64, o Observation) (requests uint64) {
 		}
 	default:
 		s.errors.Failed++
+	}
+
+	if o.Outcome != decision.ClientGone {
+		group := &s.groups[client%clientGroups]
+		group.requests++
+		group.errors += s.errors.Total() - errorsBefore
 	}
 	return s.requests
 }
@@ -148,18 +156,22 @@ type Results struct {
 // Results returns the numbers collected so far. Requests that were already on
 // their way when the trial ended may still be added.
 func (r *Run) Results() Results {
-	results := Results{Current: r.sides[Current].result(), Trial: r.sides[Trial].result()}
-	if results.Current.judged() > 0 && results.Trial.judged() > 0 {
+	var results Results
+	var current, trial spread
+	results.Current, current = r.sides[Current].result()
+	results.Trial, trial = r.sides[Trial].result()
+	if trial.requests > 0 && current.requests > 0 {
+		correlation := sharedCorrelation(trial, current)
 		difference := rateDifference(
-			results.Trial.Errors.Total(), results.Trial.judged(),
-			results.Current.Errors.Total(), results.Current.judged(),
+			sample{trial.rate(), trial.effectiveRequests(correlation), quantile975(trial.groups - 1)},
+			sample{current.rate(), current.effectiveRequests(correlation), quantile975(current.groups - 1)},
 		)
 		results.ErrorRateDifference = &difference
 	}
 	return results
 }
 
-func (s *recorder) result() SideResult {
+func (s *recorder) result() (SideResult, spread) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -177,7 +189,7 @@ func (s *recorder) result() SideResult {
 	if judged := result.judged(); judged > 0 {
 		result.ErrorRate = float64(s.errors.Total()) / float64(judged)
 	}
-	return result
+	return result, s.spread()
 }
 
 // Interval is an estimate with its 95% confidence interval.
@@ -185,13 +197,18 @@ type Interval struct {
 	Estimate, Low, High float64
 }
 
+// sample is an error rate with the number of independent requests it is worth
+// and the quantile for its 95% interval.
+type sample struct {
+	rate, requests, quantile float64
+}
+
 // rateDifference estimates how much higher the first rate is than the second,
 // with Newcombe's score interval. Unlike the usual approximation it still works
-// for rates near zero. It assumes that requests are independent. Those of one
-// client are not, so the true uncertainty is larger when there are few clients.
-func rateDifference(errors1, total1, errors2, total2 uint64) Interval {
-	rate1, low1, high1 := wilson(errors1, total1)
-	rate2, low2, high2 := wilson(errors2, total2)
+// for rates near zero.
+func rateDifference(first, second sample) Interval {
+	rate1, low1, high1 := wilson(first)
+	rate2, low2, high2 := wilson(second)
 	difference := rate1 - rate2
 	return Interval{
 		Estimate: difference,
@@ -200,11 +217,12 @@ func rateDifference(errors1, total1, errors2, total2 uint64) Interval {
 	}
 }
 
-// wilson returns a rate with its 95% score interval.
-func wilson(errors, total uint64) (rate, low, high float64) {
-	const z = 1.959964
-	n := float64(total)
-	rate = float64(errors) / n
+const normalQuantile975 = 1.959964
+
+// wilson returns a rate with its score interval.
+func wilson(s sample) (rate, low, high float64) {
+	z, n := s.quantile, s.requests
+	rate = s.rate
 	center := (rate + z*z/(2*n)) / (1 + z*z/n)
 	margin := z / (1 + z*z/n) * math.Sqrt(rate*(1-rate)/n+z*z/(4*n*n))
 	return rate, max(center-margin, 0), min(center+margin, 1)

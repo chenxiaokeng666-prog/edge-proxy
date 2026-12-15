@@ -107,11 +107,55 @@ weigh:
 - **It needs enough requests.** In a simulation with 0.1% errors normally and 1.1%
   in a 5% trial, 200 trial requests revealed the difference 71% of the time, 500
   requests 94%, and 1,000 nearly always.
-- **It assumes that requests are independent, but requests of one client are
-  not.** In a simulation of two equal sides where 1% of clients fail every
-  request, 20 trial clients with 50 requests each raised a false alarm 18% of the
-  time, instead of about 4%. This is why the number of clients is shown. v0.3.0
-  has to solve it before the proxy can decide alone.
+- **It takes into account that requests of one client are not independent.**
+  See below.
+
+### Clients that send many requests
+
+A client with a broken account or an old app may fail every request. If the
+interval treated its requests as independent, a few such clients would look like
+strong evidence. The interval is therefore based on how many independent requests
+the requests of a side are worth:
+
+1. **Clients are hashed into 4,096 groups per side.** Each group counts requests
+   and errors, so memory is fixed at 64 KiB per side. With fewer clients than
+   groups, a group is almost always one client.
+2. **Each side measures how unevenly its errors are spread** over the groups,
+   compared with independent requests (the design effect).
+3. **A side without errors cannot measure that.** Both sides serve the same kind
+   of clients, so the correlation between requests of one client is also
+   estimated from both sides together, and applied to the group sizes of each.
+4. **The more cautious of the two wins.** The requests of a side, divided by it,
+   are what the side is worth. One client is worth one request.
+5. **Few clients make the spread itself uncertain.** The interval uses Student's
+   t with one less degree of freedom than the side has groups, instead of the
+   normal distribution.
+
+Without errors on either side nothing can be measured, and the interval is the
+one for independent requests.
+
+In simulations of two equal sides, the interval excluded 0 in these shares of
+2,000 runs, where 5% is intended. The 18% mentioned in an earlier version of this
+document only counted alarms against the trial.
+
+| Clients | Before | Now |
+| --- | --- | --- |
+| 20 in the trial, 50 requests each, 1% fail every request | 90% | 6% |
+| The same with 100 clients | 72% | 4% |
+| 50 clients, a few send most requests, 5% fail every request | 76% | 8% |
+| 5,000 clients, 3 requests each, 2% fail every request | 26% | 6% |
+| Independent requests, 1% errors | 4-5% | 3-4% |
+
+A real difference is still found about as often between independent requests: 0.1%
+against 1.1% errors with 100 clients sending 5 requests each, 95% of the time
+before and after. When whole clients fail, 1% against 5% of 100 clients, it is
+found 80% of the time instead of 97%. That is the price of not trusting 2,000
+requests that come from only 100 clients.
+
+Limits: when more clients share the groups, those in one group are judged
+together, which makes the interval a little wider. Clients behind one address
+count as one client, as everywhere in a trial. `TestIntervalKeepsFalseAlarmsRare`
+in `internal/trial` repeats a smaller version of these simulations.
 
 A trial also cannot show whether the new backends can carry **all** traffic. They
 only received a small share, which can make them look faster than they will be.
@@ -144,7 +188,8 @@ Results stay readable until the next trial or a restart.
 - **`internal/trial` (new):** the definition, the assignment of clients, counters
   and the interval. Counters have a fixed size: latency uses a histogram with
   buckets about 10% apart, because those of `DurationHistogram` are too coarse to
-  compare two sides. Distinct clients are counted up to 1,000 per side.
+  compare two sides. Distinct clients are counted up to 1,000 per side, and
+  requests and errors in 4,096 client groups per side for the interval.
 - **`RuntimeState`:** gets a pointer to the trial, so a request sees one consistent
   combination of configuration and trial. The definition never changes. Each side
   has a lock for its counters, and the end of the trial is atomic. Expiry is

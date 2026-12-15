@@ -64,7 +64,7 @@ func TestResultsWithoutRequestsHaveNoDifference(t *testing.T) {
 // Example (a) for method 10 in R. G. Newcombe, "Interval estimation for the
 // difference between independent proportions", Statistics in Medicine 17 (1998).
 func TestRateDifferenceMatchesPublishedExample(t *testing.T) {
-	got := rateDifference(56, 70, 48, 80)
+	got := rateDifference(independent(56, 70), independent(48, 80))
 	want := Interval{Estimate: 0.2, Low: 0.0524, High: 0.3339}
 	for _, pair := range [][2]float64{{got.Estimate, want.Estimate}, {got.Low, want.Low}, {got.High, want.High}} {
 		if math.Abs(pair[0]-pair[1]) > 0.00005 {
@@ -73,8 +73,12 @@ func TestRateDifferenceMatchesPublishedExample(t *testing.T) {
 	}
 }
 
+func independent(errors, requests float64) sample {
+	return sample{errors / requests, requests, normalQuantile975}
+}
+
 func TestRateDifferenceWithoutErrorsIsUncertain(t *testing.T) {
-	got := rateDifference(0, 50, 0, 950)
+	got := rateDifference(independent(0, 50), independent(0, 950))
 	if got.Estimate != 0 || got.Low >= 0 || got.High < 0.05 {
 		t.Errorf("interval after 50 requests without errors = %+v, want it to allow several percent", got)
 	}

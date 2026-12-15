@@ -256,8 +256,9 @@ interval:
 - If `low` is above 0, the trial fails more often than the current backends.
 - If the interval contains 0, no difference was found yet. That is no proof that
   there is none: a few hundred requests can hide one. Wait for more.
-- The interval assumes that requests are independent. With few clients, judge
-  the clients count too: 20 clients are not enough to trust a small difference.
+- The interval takes into account that requests of one client are related: 2,000
+  requests from 20 clients carry less information than 2,000 from 2,000 clients,
+  and the interval is wider.
 - A backend that answers 404 to everything has no errors. Compare the
   `status_classes` of both sides as well.
 
