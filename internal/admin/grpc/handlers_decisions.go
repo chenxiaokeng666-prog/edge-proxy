@@ -2,7 +2,6 @@ package grpc
 
 import (
 	"context"
-	"time"
 
 	"github.com/ktrubilo9/edge-proxy/internal/api/adminpb"
 	"github.com/ktrubilo9/edge-proxy/internal/decision"
@@ -36,7 +35,7 @@ func (s *AdminGRPCServer) GetDecisions(_ context.Context, req *adminpb.GetDecisi
 
 func decisionToPB(d *decision.Decision) *adminpb.Decision {
 	result := &adminpb.Decision{
-		Time:       d.Time.UTC().Format(time.RFC3339Nano),
+		Time:       formatTime(d.Time),
 		RequestId:  d.RequestID,
 		Method:     d.Method,
 		Host:       d.Host,
@@ -46,7 +45,9 @@ func decisionToPB(d *decision.Decision) *adminpb.Decision {
 		BackendId:  d.BackendID,
 		Outcome:    string(d.Outcome),
 		StatusCode: int32(d.StatusCode),
-		LatencyMs:  float64(d.Latency) / float64(time.Millisecond),
+		LatencyMs:  milliseconds(d.Latency),
+		TrialId:    d.TrialID,
+		TrialSide:  d.TrialSide,
 	}
 	for _, c := range d.Candidates {
 		result.Candidates = append(result.Candidates, &adminpb.DecisionCandidate{

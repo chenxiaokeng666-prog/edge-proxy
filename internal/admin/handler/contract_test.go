@@ -172,3 +172,19 @@ func (f *fakeAdminClient) UpsertPolicy(_ context.Context, req *adminpb.UpsertPol
 func (f *fakeAdminClient) GetVirtualHostSecurity(_ context.Context, req *adminpb.GetVirtualHostRequest, _ ...grpc.CallOption) (*adminpb.VirtualHostSecurityResponse, error) {
 	return fakeReply[*adminpb.VirtualHostSecurityResponse](f, "GetVirtualHostSecurity", req)
 }
+
+func (f *fakeAdminClient) StartTrial(_ context.Context, req *adminpb.StartTrialRequest, _ ...grpc.CallOption) (*adminpb.StartTrialResponse, error) {
+	return fakeReply[*adminpb.StartTrialResponse](f, "StartTrial", req)
+}
+
+func (f *fakeAdminClient) GetTrial(_ context.Context, req *adminpb.Empty, _ ...grpc.CallOption) (*adminpb.Trial, error) {
+	return fakeReply[*adminpb.Trial](f, "GetTrial", req)
+}
+
+func (f *fakeAdminClient) KeepTrial(_ context.Context, req *adminpb.TrialRequest, _ ...grpc.CallOption) (*adminpb.BasicResponse, error) {
+	return fakeReply[*adminpb.BasicResponse](f, "KeepTrial", req)
+}
+
+func (f *fakeAdminClient) StopTrial(_ context.Context, req *adminpb.TrialRequest, _ ...grpc.CallOption) (*adminpb.BasicResponse, error) {
+	return fakeReply[*adminpb.BasicResponse](f, "StopTrial", req)
+}

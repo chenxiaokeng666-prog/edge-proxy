@@ -37,6 +37,8 @@ tags:
     description: Inspect and update server and load-balancer settings.
   - name: Observability
     description: See why requests went where they did.
+  - name: Trials
+    description: Test other backends on a share of real traffic before keeping them.
 paths:
   /api/backend:
     get:
@@ -650,6 +652,114 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/trial:
+    post:
+      tags: [Trials]
+      operationId: startTrial
+      summary: Start a trial
+      description: |
+        Sends a share of a route's clients to other backends and compares both
+        sides. The client address decides the side, so a client stays on one side.
+        The trial lives in memory: a restart ends it, and nothing is saved until it
+        is kept. Only one trial runs at a time.
+
+        See the [design](https://github.com/ktrubilo9/edge-proxy/blob/main/docs/design/trials.md).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrialStart"
+            example:
+              domain: app.example.local
+              path: /api
+              backend_ids: [backend-3]
+              share_percent: 5
+              duration_minutes: 60
+      responses:
+        "200":
+          description: The trial that was started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trial"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          description: Another trial is running.
+          content:
+            text/plain:
+              schema:
+                type: string
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    get:
+      tags: [Trials]
+      operationId: getTrial
+      summary: Get the running or most recent trial
+      description: |
+        Returns the trial with the results of both sides. Results stay readable
+        until the next trial or a restart.
+      responses:
+        "200":
+          description: The running or most recent trial.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trial"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/trial/{id}/keep:
+    parameters:
+      - $ref: "#/components/parameters/TrialId"
+    post:
+      tags: [Trials]
+      operationId: keepTrial
+      summary: Keep a trial
+      description: |
+        Makes the tested backends the backends of the route and saves the
+        configuration. Possible while the trial runs or after it expired, as long
+        as one of its backends is healthy. If saving fails, the trial goes on.
+      responses:
+        "200":
+          $ref: "#/components/responses/MutationSucceeded"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/trial/{id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/TrialId"
+    post:
+      tags: [Trials]
+      operationId: stopTrial
+      summary: Stop a trial
+      description: Sends all clients to the current backends again. Its results stay readable.
+      responses:
+        "200":
+          $ref: "#/components/responses/MutationSucceeded"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     bearerAuth:
@@ -675,6 +785,15 @@ components:
         type: string
         minLength: 1
       example: app.example.local
+    TrialId:
+      name: id
+      in: path
+      required: true
+      description: ID returned when the trial was started.
+      schema:
+        type: string
+        minLength: 1
+      example: 4f2a9c1b7e3d5a60
     PolicyId:
       name: id
       in: path
@@ -702,7 +821,7 @@ components:
             type: string
           example: "Invalid request body: unexpected EOF\n"
     ResourceNotFound:
-      description: The requested backend or virtual host does not exist.
+      description: The requested backend, virtual host, route or trial does not exist.
       content:
         text/plain:
           schema:
@@ -1046,6 +1165,15 @@ components:
           description: Backends of the route that could not be chosen.
           items:
             $ref: "#/components/schemas/ExcludedBackend"
+        trial_id:
+          type: string
+          description: Set if the route was part of a trial.
+        trial_side:
+          type: string
+          enum: [current, trial]
+          description: |
+            The side the client was assigned to, even if a backend of the other
+            side had to step in.
     DecisionCandidate:
       type: object
       additionalProperties: false
@@ -1086,6 +1214,169 @@ components:
         reason:
           type: string
           enum: [disabled, unhealthy, already_tried]
+    TrialStart:
+      type: object
+      required: [domain, backend_ids, share_percent]
+      properties:
+        domain:
+          type: string
+          description: Configured virtual host.
+        path:
+          type: string
+          description: |
+            Configured path route with its own backends. Without it, the trial
+            covers the requests that use the backends of the virtual host.
+        backend_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: Backends to test. They must exist, be enabled, and one must be healthy.
+        share_percent:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: Share of clients sent to the tested backends.
+        duration_minutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
+          default: 60
+    Trial:
+      type: object
+      additionalProperties: false
+      required: [id, domain, current_backend_ids, backend_ids, share_percent, duration_minutes, started_at, expires_at, running, can_keep, current, trial]
+      properties:
+        id:
+          type: string
+        domain:
+          type: string
+        path:
+          type: string
+          description: Missing for a trial of the virtual host's backends.
+        current_backend_ids:
+          type: array
+          items:
+            type: string
+        backend_ids:
+          type: array
+          description: The backends being tested.
+          items:
+            type: string
+        share_percent:
+          type: integer
+        duration_minutes:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        running:
+          type: boolean
+        end_reason:
+          type: string
+          enum: [kept, stopped, expired, share_exceeded, config_changed]
+          description: |
+            `share_exceeded`: after 1,000 requests the trial had more than twice
+            its share, most likely because many users share one address.
+            `config_changed`: a change affected what the trial compares.
+        ended_at:
+          type: string
+          format: date-time
+        can_keep:
+          type: boolean
+          description: True while running and after expiry, unless the configuration changed.
+        current:
+          $ref: "#/components/schemas/TrialSide"
+        trial:
+          $ref: "#/components/schemas/TrialSide"
+        error_rate_difference:
+          type: object
+          additionalProperties: false
+          required: [estimate, low, high]
+          description: |
+            How much higher the error rate of the trial is, with a 95% interval.
+            Missing while one side has no usable requests. It assumes independent
+            requests; with few clients the true uncertainty is larger.
+          properties:
+            estimate:
+              type: number
+            low:
+              type: number
+            high:
+              type: number
+    TrialSide:
+      type: object
+      additionalProperties: false
+      description: |
+        Requests are counted for the side their client was assigned to, and only
+        their first attempt, even if the other side had to step in.
+      required: [requests, clients, clients_at_least, clients_gone, error_rate, errors, status_classes, requests_per_backend, latency_p50_ms, latency_p95_ms, latency_p99_ms]
+      properties:
+        requests:
+          type: integer
+          format: uint64
+        clients:
+          type: integer
+          description: Distinct clients, counted up to 1,000.
+        clients_at_least:
+          type: boolean
+          description: True if the limit was reached and `clients` is a lower bound.
+        clients_gone:
+          type: integer
+          format: uint64
+          description: Requests the client gave up. Not counted as errors.
+        error_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Errors divided by the requests that were not given up.
+        errors:
+          type: object
+          additionalProperties: false
+          required: [total, server_error, timed_out, failed, broken_off, no_backend]
+          properties:
+            total:
+              type: integer
+              format: uint64
+            server_error:
+              type: integer
+              format: uint64
+              description: Answered with 5xx.
+            timed_out:
+              type: integer
+              format: uint64
+            failed:
+              type: integer
+              format: uint64
+              description: Could not be exchanged with the backend.
+            broken_off:
+              type: integer
+              format: uint64
+              description: The backend failed after sending the headers.
+            no_backend:
+              type: integer
+              format: uint64
+        status_classes:
+          type: object
+          description: Responses by status class, from `1xx` to `5xx`.
+          additionalProperties:
+            type: integer
+            format: uint64
+        requests_per_backend:
+          type: object
+          additionalProperties:
+            type: integer
+            format: uint64
+        latency_p50_ms:
+          type: number
+          description: Time until the response headers, for requests with an answer. 0 without any.
+        latency_p95_ms:
+          type: number
+        latency_p99_ms:
+          type: number
     LoadBalancerConfig:
       type: object
       additionalProperties: false

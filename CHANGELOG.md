@@ -5,6 +5,15 @@ Notable changes to Edge Proxy, newest first. Versions follow
 change configuration formats and behavior; such changes are listed under
 "Upgrading".
 
+## [0.2.0] - Unreleased
+
+### Added
+
+- Trials: test other backends on a share of real clients, then keep or stop
+  them, with `POST /api/trial` and related operations of the admin API. See the
+  README.
+- `GET /api/decisions` shows the trial and side of a request.
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed

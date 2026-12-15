@@ -21,6 +21,7 @@ At runtime, Edge Proxy:
 - forwards only to enabled backends that are currently marked active;
 - supports `least-connections` and experimental `adaptive` load balancing;
 - retries retryable requests once on an alternate backend;
+- tests other backends on a share of real clients before you keep them;
 - runs active backend health checks and exposes backend status;
 - resolves client IPs using forwarding headers only from trusted proxy CIDRs;
 - applies per-virtual-host rate limiting through reusable security policies;
@@ -221,6 +222,9 @@ PUT                  /api/security/policies/{id}
 GET|PUT              /api/config/server
 GET|PUT              /api/config/lb
 GET                  /api/decisions
+GET|POST             /api/trial
+POST                 /api/trial/{id}/keep
+POST                 /api/trial/{id}/stop
 ```
 
 `GET /api/decisions` shows why the proxy chose a backend for recent requests: the
@@ -228,6 +232,44 @@ readings of every candidate, its chance of being chosen, and which backends were
 left out and why. Filter with `host`, `backend` and `limit`. The last 1000
 decisions are kept in memory. They contain the matched route, never the request
 path or query.
+
+### Trying a change on real traffic
+
+A trial sends a share of a route's clients to other backends and compares both
+sides. Start one for the backends of a host, or name a path route with `path`:
+
+```bash
+curl http://localhost:8081/api/trial \
+  -H "Authorization: Bearer $ADMIN_API_TOKEN" \
+  -d '{"domain": "app.example.com", "backend_ids": ["app-v2"], "share_percent": 5, "duration_minutes": 60}'
+```
+
+The client address decides the side, so every client stays on one side. If a
+trial backend is not available or fails a request that can be retried, the
+current backends step in, but the error still counts for the trial.
+
+Read the results with `GET /api/trial`. For each side it shows requests, clients,
+errors by kind, status classes, latency percentiles and requests per backend.
+`error_rate_difference` is how much higher the trial's error rate is, with a 95%
+interval:
+
+- If `low` is above 0, the trial fails more often than the current backends.
+- If the interval contains 0, no difference was found yet. That is no proof that
+  there is none: a few hundred requests can hide one. Wait for more.
+- The interval assumes that requests are independent. With few clients, judge
+  the clients count too: 20 clients are not enough to trust a small difference.
+- A backend that answers 404 to everything has no errors. Compare the
+  `status_classes` of both sides as well.
+
+Then keep the trial with `POST /api/trial/{id}/keep`, which saves its backends
+as the route's backends, or end it with `POST /api/trial/{id}/stop`. A trial that
+was not decided ends after its duration and can still be kept afterwards.
+
+Only one trial runs at a time, and it lives in memory: a restart ends it. It ends
+by itself if a configuration change affects what it compares, or if it gets far
+more than its share, which happens when many users share one address. The
+[design](docs/design/trials.md) explains the details. Decisions in
+`GET /api/decisions` show the trial and side of each request.
 
 API documentation:
 

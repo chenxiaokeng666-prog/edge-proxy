@@ -30,6 +30,12 @@ service ProxyAdmin {
     rpc SetLoadBalancer(LoadBalancerConfig) returns (BasicResponse);
     rpc GetDecisions(GetDecisionsRequest) returns (GetDecisionsResponse);
 
+    // trials
+    rpc StartTrial(StartTrialRequest) returns (StartTrialResponse);
+    rpc GetTrial(Empty) returns (Trial);
+    rpc KeepTrial(TrialRequest) returns (BasicResponse);
+    rpc StopTrial(TrialRequest) returns (BasicResponse);
+
     // security
     rpc GetPolicies(Empty) returns (GetPoliciesResponse);
     rpc UpsertPolicy(UpsertPolicyRequest) returns (BasicResponse);
@@ -162,6 +168,80 @@ message Decision {
     double latency_ms = 11;
     repeated DecisionCandidate candidates = 12;
     repeated ExcludedBackend excluded = 13;
+    // Set if the route was part of a trial: the side the client was assigned to.
+    string trial_id = 14;
+    string trial_side = 15;
+}
+
+message StartTrialRequest {
+    string domain = 1;
+    // Configured path route, empty for the backends of the host.
+    string path = 2;
+    repeated string backend_ids = 3;
+    int32 share_percent = 4;
+    // 0 means the default of 60 minutes.
+    int32 duration_minutes = 5;
+}
+
+// Like BasicResponse: a rejected request has success false and an error.
+message StartTrialResponse {
+    bool success = 1;
+    string error = 2;
+    Trial trial = 3;
+}
+
+message TrialRequest {
+    string id = 1;
+}
+
+message Trial {
+    string id = 1;
+    string domain = 2;
+    string path = 3;
+    repeated string current_backend_ids = 4;
+    repeated string backend_ids = 5;
+    int32 share_percent = 6;
+    int32 duration_minutes = 7;
+    string started_at = 8;
+    string expires_at = 9;
+    bool running = 10;
+    string end_reason = 11;
+    string ended_at = 12;
+    bool can_keep = 13;
+    TrialSide current = 14;
+    TrialSide trial = 15;
+    // Unset while one side has no usable requests.
+    TrialInterval error_rate_difference = 16;
+}
+
+message TrialSide {
+    uint64 requests = 1;
+    int32 clients = 2;
+    // Distinct clients are counted up to a limit; from there, clients means "at least".
+    bool clients_at_least = 3;
+    uint64 clients_gone = 4;
+    double error_rate = 5;
+    TrialErrors errors = 6;
+    map<string, uint64> status_classes = 7;
+    map<string, uint64> requests_per_backend = 8;
+    double latency_p50_ms = 9;
+    double latency_p95_ms = 10;
+    double latency_p99_ms = 11;
+}
+
+message TrialErrors {
+    uint64 total = 1;
+    uint64 server_error = 2;
+    uint64 timed_out = 3;
+    uint64 failed = 4;
+    uint64 broken_off = 5;
+    uint64 no_backend = 6;
+}
+
+message TrialInterval {
+    double estimate = 1;
+    double low = 2;
+    double high = 3;
 }
 
 // Fields are optional so that zero and "not used by the strategy" differ.
