@@ -1,7 +1,6 @@
 # Design: trials (v0.2.0)
 
-Status: accepted, in progress. The proxy can run trials, but there is no admin
-API to start one yet.
+Status: implemented, part of v0.2.0.
 
 A trial sends a small share of one route's real traffic to different backends and
 compares the results with the current ones. In v0.2.0 a person decides whether to
@@ -214,10 +213,29 @@ Results stay readable until the next trial or a restart.
    starting, keeping and stopping under load.
 4. Admin API, OpenAPI description and user documentation.
 5. An end-to-end test with Docker: a good and a broken version, kept and stopped.
-   It must send different client addresses, or all load lands on one side.
+   It must send different client addresses, or all load lands on one side. See
+   `scripts/e2e/trials`.
 
 v0.2.0 is done when this test passes and the benchmark shows no slowdown without a
 trial.
+
+### Cost without a trial
+
+Measured on 2026-12-19 against commit `69420d9`, the last one without trial
+routing. `v0.1.1` already contains it, so it is no baseline.
+
+| | Before trials | With trial routing, none running |
+| --- | --- | --- |
+| CPU time per request | 81.6 µs | 80.7 µs |
+| p50 | 3.1 ms | 3.1 ms |
+| p99 | 56.0 ms | 55.9 ms |
+
+Values are medians of 40 rounds. Both proxies ran all the time with one CPU each,
+and in every round each got 4 seconds of load in random order: 60 connections to
+`/work?rounds=0` of the backends in `scripts/benchmark/compose.yml`, so that the
+proxy was the bottleneck. The paired difference in CPU time was -1.8%, with a 95%
+interval from -5.7% to +4.7%. No slowdown was found, but one of a few percent
+would not have been noticed on this computer, which also ran the load generator.
 
 ## Not included
 

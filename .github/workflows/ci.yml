@@ -93,3 +93,16 @@ jobs:
       - name: Stop test stack
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+  e2e-trials:
+    name: Trial E2E
+    needs: [lint, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Run trials of a working and a broken version
+        run: python3 scripts/e2e/trials/run.py
