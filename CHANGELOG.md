@@ -13,6 +13,8 @@ change configuration formats and behavior; such changes are listed under
   them, with `POST /api/trial` and related operations of the admin API. See the
   README. The interval for the difference in error rates takes into account that
   requests of one client are related.
+- A trial ends by itself if its error rate is clearly more than 5 percentage points
+  above that of the current backends. `max_error_increase` changes the limit.
 - `GET /api/decisions` shows the trial and side of a request.
 
 ## [0.1.1] - 2026-12-14

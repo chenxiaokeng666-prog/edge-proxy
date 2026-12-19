@@ -266,6 +266,13 @@ Then keep the trial with `POST /api/trial/{id}/keep`, which saves its backends
 as the route's backends, or end it with `POST /api/trial/{id}/stop`. A trial that
 was not decided ends after its duration and can still be kept afterwards.
 
+A trial that clearly fails more often ends by itself, and all clients go back to
+the current backends. The limit is 5 percentage points more errors, or what you
+set as `max_error_increase`; 100 turns this off. A version that fails every request
+is stopped after about 20 trial requests, if they came from at least 10 clients.
+Smaller differences take longer, and so does a version that first works and then
+breaks. Keep the share small.
+
 Only one trial runs at a time, and it lives in memory: a restart ends it. It ends
 by itself if a configuration change affects what it compares, or if it gets far
 more than its share, which happens when many users share one address. The

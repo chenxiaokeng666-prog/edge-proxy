@@ -85,9 +85,9 @@ def served_by_all() -> Counter[tuple[int, str]]:
     return Counter(send(client) for client in CLIENTS)
 
 
-def start_trial(backend: str) -> str:
+def start_trial(backend: str, **settings: Any) -> str:
     trial = admin("POST", "/api/trial", {
-        "domain": DOMAIN, "backend_ids": [backend], "share_percent": SHARE_PERCENT,
+        "domain": DOMAIN, "backend_ids": [backend], "share_percent": SHARE_PERCENT, **settings,
     })
     check(trial["running"], f"trial does not run: {trial}")
     return trial["id"]
@@ -148,7 +148,7 @@ def keep_working_version() -> None:
 
 def stop_broken_version() -> None:
     print("Trial of a broken version...", flush=True)
-    trial_id = start_trial("app-broken")
+    trial_id = start_trial("app-broken", max_error_increase=100)  # never ends by itself
 
     served = served_by_all()
     check(served == {(200, "app-v2"): len(CLIENTS)}, f"clients were not rescued: {served}")
@@ -181,12 +181,28 @@ def stop_broken_version() -> None:
     results(2 * len(CLIENTS))  # requests after the end do not count
 
 
+def broken_version_stops_by_itself() -> None:
+    print("Trial of a broken version that nobody watches...", flush=True)
+    trial_id = start_trial("app-broken")
+    check(served_by_all() == {(200, "app-v2"): len(CLIENTS)}, "clients were not rescued")
+
+    trial = admin("GET", "/api/trial")
+    print(f"  ended after {trial['trial']['requests']} requests", flush=True)
+    check(trial["end_reason"] == "too_many_errors", f"trial did not end by itself: {trial}")
+    check(trial["trial"]["requests"] < FEWEST_TRIAL_CLIENTS + 10, f"ended late: {trial['trial']}")
+    admin("POST", f"/api/trial/{trial_id}/keep", expect=400)
+
+    writes = Counter(send(client, "POST", "data") for client in CLIENTS)
+    check(writes == {(200, "app-v2"): len(CLIENTS)}, f"answers to writes after the trial: {writes}")
+
+
 def main() -> None:
     try:
         compose("up", "-d", "--build")
         wait_until_healthy()
         keep_working_version()
         stop_broken_version()
+        broken_version_stops_by_itself()
     except BaseException:
         compose("logs", "--no-color", "--tail", "100", "reverse-proxy", "admin-api", check=False)
         raise

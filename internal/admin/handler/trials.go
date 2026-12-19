@@ -19,6 +19,7 @@ type trialResponse struct {
 	BackendIDs          []string          `json:"backend_ids"`
 	SharePercent        int32             `json:"share_percent"`
 	DurationMinutes     int32             `json:"duration_minutes"`
+	MaxErrorIncrease    int32             `json:"max_error_increase"`
 	StartedAt           string            `json:"started_at"`
 	ExpiresAt           string            `json:"expires_at"`
 	Running             bool              `json:"running"`
@@ -63,7 +64,7 @@ func newTrialResponse(t *adminpb.Trial) trialResponse {
 	response := trialResponse{
 		ID: t.Id, Domain: t.Domain, Path: t.Path,
 		CurrentBackendIDs: nonNil(t.CurrentBackendIds), BackendIDs: nonNil(t.BackendIds),
-		SharePercent: t.SharePercent, DurationMinutes: t.DurationMinutes,
+		SharePercent: t.SharePercent, DurationMinutes: t.DurationMinutes, MaxErrorIncrease: t.MaxErrorIncrease,
 		StartedAt: t.StartedAt, ExpiresAt: t.ExpiresAt,
 		Running: t.Running, EndReason: t.EndReason, EndedAt: t.EndedAt, CanKeep: t.CanKeep,
 		Current: newTrialSideResponse(t.Current), Trial: newTrialSideResponse(t.Trial),
