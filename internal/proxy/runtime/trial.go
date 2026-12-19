@@ -13,11 +13,12 @@ import (
 
 // TrialRequest describes the trial an operator asks for.
 type TrialRequest struct {
-	Domain       string
-	Path         string // configured path route, empty for the backends of the host
-	BackendIDs   []string
-	SharePercent int
-	Duration     time.Duration
+	Domain           string
+	Path             string // configured path route, empty for the backends of the host
+	BackendIDs       []string
+	SharePercent     int
+	Duration         time.Duration
+	MaxErrorIncrease int // see trial.Definition
 }
 
 // StartTrial sends a share of a route's clients to other backends. The trial
@@ -54,6 +55,7 @@ func (rt *Runtime) StartTrial(req TrialRequest) (*trial.Run, error) {
 		TrialBackendIDs:   req.BackendIDs,
 		SharePercent:      req.SharePercent,
 		Duration:          req.Duration,
+		MaxErrorIncrease:  req.MaxErrorIncrease,
 	}, now)
 	if err != nil {
 		return nil, err

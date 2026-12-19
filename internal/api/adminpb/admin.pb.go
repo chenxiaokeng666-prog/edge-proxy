@@ -1111,8 +1111,10 @@ type StartTrialRequest struct {
 	SharePercent int32    `protobuf:"varint,4,opt,name=share_percent,json=sharePercent,proto3" json:"share_percent,omitempty"`
 	// 0 means the default of 60 minutes.
 	DurationMinutes int32 `protobuf:"varint,5,opt,name=duration_minutes,json=durationMinutes,proto3" json:"duration_minutes,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// In percentage points. 0 means the default of 5, and 100 never ends the trial.
+	MaxErrorIncrease int32 `protobuf:"varint,6,opt,name=max_error_increase,json=maxErrorIncrease,proto3" json:"max_error_increase,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *StartTrialRequest) Reset() {
@@ -1176,6 +1178,13 @@ func (x *StartTrialRequest) GetSharePercent() int32 {
 func (x *StartTrialRequest) GetDurationMinutes() int32 {
 	if x != nil {
 		return x.DurationMinutes
+	}
+	return 0
+}
+
+func (x *StartTrialRequest) GetMaxErrorIncrease() int32 {
+	if x != nil {
+		return x.MaxErrorIncrease
 	}
 	return 0
 }
@@ -1304,6 +1313,7 @@ type Trial struct {
 	Trial             *TrialSide             `protobuf:"bytes,15,opt,name=trial,proto3" json:"trial,omitempty"`
 	// Unset while one side has no usable requests.
 	ErrorRateDifference *TrialInterval `protobuf:"bytes,16,opt,name=error_rate_difference,json=errorRateDifference,proto3" json:"error_rate_difference,omitempty"`
+	MaxErrorIncrease    int32          `protobuf:"varint,17,opt,name=max_error_increase,json=maxErrorIncrease,proto3" json:"max_error_increase,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1448,6 +1458,13 @@ func (x *Trial) GetErrorRateDifference() *TrialInterval {
 		return x.ErrorRateDifference
 	}
 	return nil
+}
+
+func (x *Trial) GetMaxErrorIncrease() int32 {
+	if x != nil {
+		return x.MaxErrorIncrease
+	}
+	return 0
 }
 
 type TrialSide struct {
@@ -2685,20 +2702,21 @@ const file_admin_proto_rawDesc = "" +
 	"\bexcluded\x18\r \x03(\v2\x16.admin.ExcludedBackendR\bexcluded\x12\x19\n" +
 	"\btrial_id\x18\x0e \x01(\tR\atrialId\x12\x1d\n" +
 	"\n" +
-	"trial_side\x18\x0f \x01(\tR\ttrialSide\"\xb0\x01\n" +
+	"trial_side\x18\x0f \x01(\tR\ttrialSide\"\xde\x01\n" +
 	"\x11StartTrialRequest\x12\x16\n" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1f\n" +
 	"\vbackend_ids\x18\x03 \x03(\tR\n" +
 	"backendIds\x12#\n" +
 	"\rshare_percent\x18\x04 \x01(\x05R\fsharePercent\x12)\n" +
-	"\x10duration_minutes\x18\x05 \x01(\x05R\x0fdurationMinutes\"h\n" +
+	"\x10duration_minutes\x18\x05 \x01(\x05R\x0fdurationMinutes\x12,\n" +
+	"\x12max_error_increase\x18\x06 \x01(\x05R\x10maxErrorIncrease\"h\n" +
 	"\x12StartTrialResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\"\n" +
 	"\x05trial\x18\x03 \x01(\v2\f.admin.TrialR\x05trial\"\x1e\n" +
 	"\fTrialRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xaf\x04\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xdd\x04\n" +
 	"\x05Trial\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06domain\x18\x02 \x01(\tR\x06domain\x12\x12\n" +
@@ -2720,7 +2738,8 @@ const file_admin_proto_rawDesc = "" +
 	"\bcan_keep\x18\r \x01(\bR\acanKeep\x12*\n" +
 	"\acurrent\x18\x0e \x01(\v2\x10.admin.TrialSideR\acurrent\x12&\n" +
 	"\x05trial\x18\x0f \x01(\v2\x10.admin.TrialSideR\x05trial\x12H\n" +
-	"\x15error_rate_difference\x18\x10 \x01(\v2\x14.admin.TrialIntervalR\x13errorRateDifference\"\xfc\x04\n" +
+	"\x15error_rate_difference\x18\x10 \x01(\v2\x14.admin.TrialIntervalR\x13errorRateDifference\x12,\n" +
+	"\x12max_error_increase\x18\x11 \x01(\x05R\x10maxErrorIncrease\"\xfc\x04\n" +
 	"\tTrialSide\x12\x1a\n" +
 	"\brequests\x18\x01 \x01(\x04R\brequests\x12\x18\n" +
 	"\aclients\x18\x02 \x01(\x05R\aclients\x12(\n" +

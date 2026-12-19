@@ -44,6 +44,8 @@ for an hour, look at errors and latency, then keep it or stop.
   trial covers requests that use the backends of the virtual host itself.
 - `share_percent` is 1 to 50. `duration_minutes` defaults to 60, so a forgotten
   trial ends by itself. The longest is 7 days.
+- `max_error_increase` is how many percentage points more errors end the trial, 1
+  to 100. It defaults to 5, and 100 never ends it.
 - Only one trial runs at a time. Starting a second one returns 409.
 - A trial does not start if the route or a backend does not exist, if the backends
   are the same as the current ones, or if none of them is healthy.
@@ -167,6 +169,7 @@ only received a small share, which can make them look faster than they will be.
 | `stopped` by a person | no |
 | `expired` after its duration | yes |
 | `share_exceeded`, see above | no |
+| `too_many_errors`, see below | no |
 | `config_changed` | no |
 
 Configuration changes are never blocked, as an operator may need them in an
@@ -181,6 +184,41 @@ A trial cannot be kept while none of its backends is healthy, as that would take
 the route down.
 
 Results stay readable until the next trial or a restart.
+
+### Stopping a broken version
+
+The proxy stops a trial that fails clearly and considerably more often. It does not
+keep one by itself, that is for v0.3.0.
+
+Looking at a 95% interval again and again would raise a false alarm sooner or
+later. The rule is therefore stricter than the interval in the results:
+
+- The trial is checked at 20 trial requests, and then each time there are 25% more.
+  About 50 checks cover a million requests.
+- Each check uses 3.5 standard errors instead of 1.96, so a single one is wrong in
+  about 0.02% of cases, and all 50 together in about 1%.
+- The low end of that interval must be above `max_error_increase`. A slightly worse
+  version is left for a person to judge.
+- Both sides need 10 clients, and 5 of the trial must have seen errors. One broken
+  client can never stop a trial.
+
+In simulations with two equal sides or a difference below the limit, 0 of 1,200
+trials were stopped within 3,000 trial requests. Broken versions were stopped after
+this many trial requests, compared with 1% errors on the current side:
+
+| Errors in the trial | Median | Nine of ten trials |
+| --- | --- | --- |
+| Every request | 20 | 20 |
+| Half of the requests | 20 | 25 |
+| One third of the clients, always | 31 | 61 |
+| One in five requests | 61 | 119 |
+| One in ten requests | 568 | 1,110 |
+
+**Limit: a version that breaks late is found late.** The rule looks at all requests
+since the start, so good ones from before hide the failures. A version that
+failed every request after 1,000 good ones was stopped after 110 failures, after
+10,000 good ones only after about 2,900. Judging recent requests separately would
+solve this, and v0.3.0 needs it before it keeps trials by itself.
 
 ## Changes in the code
 

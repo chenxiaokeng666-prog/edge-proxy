@@ -12,11 +12,11 @@ import (
 
 func TestTrialHTTPContract(t *testing.T) {
 	const id = "4f2a9c1b7e3d5a60"
-	startBody := `{"domain":"app.local","backend_ids":["v2"],"share_percent":5}`
-	startRequest := &adminpb.StartTrialRequest{Domain: "app.local", BackendIds: []string{"v2"}, SharePercent: 5}
+	startBody := `{"domain":"app.local","backend_ids":["v2"],"share_percent":5,"max_error_increase":10}`
+	startRequest := &adminpb.StartTrialRequest{Domain: "app.local", BackendIds: []string{"v2"}, SharePercent: 5, MaxErrorIncrease: 10}
 	trial := &adminpb.Trial{
 		Id: id, Domain: "app.local", CurrentBackendIds: []string{"v1"}, BackendIds: []string{"v2"},
-		SharePercent: 5, DurationMinutes: 60, StartedAt: "2026-12-15T10:00:00Z", ExpiresAt: "2026-12-15T11:00:00Z",
+		SharePercent: 5, DurationMinutes: 60, MaxErrorIncrease: 10, StartedAt: "2026-12-15T10:00:00Z", ExpiresAt: "2026-12-15T11:00:00Z",
 		Running: true, CanKeep: true,
 		Current: &adminpb.TrialSide{
 			Requests: 3, Clients: 2, Errors: &adminpb.TrialErrors{},
@@ -30,7 +30,7 @@ func TestTrialHTTPContract(t *testing.T) {
 		"errors":{"total":0,"server_error":0,"timed_out":0,"failed":0,"broken_off":0,"no_backend":0},
 		"status_classes":{},"requests_per_backend":{},"latency_p50_ms":0,"latency_p95_ms":0,"latency_p99_ms":0}`
 	trialJSON := `{"id":"` + id + `","domain":"app.local","current_backend_ids":["v1"],"backend_ids":["v2"],
-		"share_percent":5,"duration_minutes":60,"started_at":"2026-12-15T10:00:00Z","expires_at":"2026-12-15T11:00:00Z",
+		"share_percent":5,"duration_minutes":60,"max_error_increase":10,"started_at":"2026-12-15T10:00:00Z","expires_at":"2026-12-15T11:00:00Z",
 		"running":true,"can_keep":true,
 		"current":{"requests":3,"clients":2,"clients_at_least":false,"clients_gone":0,"error_rate":0,
 			"errors":{"total":0,"server_error":0,"timed_out":0,"failed":0,"broken_off":0,"no_backend":0},

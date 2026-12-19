@@ -75,9 +75,10 @@ func (t *trialRequest) record() {
 	if t == nil || t.observation == nil {
 		return
 	}
-	if t.run.Record(t.assignment, *t.observation, time.Now()) {
-		logger.Warn("Trial ended because it received more than twice its share of requests", map[string]interface{}{
+	if reason := t.run.Record(t.assignment, *t.observation, time.Now()); reason != "" {
+		logger.Warn("Trial ended by itself", map[string]interface{}{
 			"trial":         t.run.ID,
+			"reason":        reason,
 			"host":          t.run.Domain,
 			"share_percent": t.run.SharePercent,
 		})

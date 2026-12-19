@@ -60,11 +60,26 @@ type recorder struct {
 }
 
 // Record adds the result of a request to the side its client was assigned to, no
-// matter which backend served it in the end. It reports whether this ended the
-// trial because its share was exceeded.
-func (r *Run) Record(a Assignment, o Observation, now time.Time) (ended bool) {
+// matter which backend served it in the end. If this ended the trial, it returns
+// the reason, otherwise an empty one.
+func (r *Run) Record(a Assignment, o Observation, now time.Time) EndReason {
 	requests := r.sides[a.Side].add(a.client, o)
-	return a.Side == Trial && r.shareExceeded(requests) && r.Finish(ShareExceeded, now)
+	if a.Side != Trial || r.end.Load() != nil {
+		return ""
+	}
+	var reason EndReason
+	switch {
+	case r.clearlyWorse(requests):
+		reason = TooManyErrors
+	case r.shareExceeded(requests):
+		reason = ShareExceeded
+	default:
+		return ""
+	}
+	if !r.Finish(reason, now) {
+		return ""
+	}
+	return reason
 }
 
 func (r *Run) shareExceeded(trialRequests uint64) bool {
@@ -161,11 +176,7 @@ func (r *Run) Results() Results {
 	results.Current, current = r.sides[Current].result()
 	results.Trial, trial = r.sides[Trial].result()
 	if trial.requests > 0 && current.requests > 0 {
-		correlation := sharedCorrelation(trial, current)
-		difference := rateDifference(
-			sample{trial.rate(), trial.effectiveRequests(correlation), quantile975(trial.groups - 1)},
-			sample{current.rate(), current.effectiveRequests(correlation), quantile975(current.groups - 1)},
-		)
+		difference := compare(trial, current, quantile975)
 		results.ErrorRateDifference = &difference
 	}
 	return results

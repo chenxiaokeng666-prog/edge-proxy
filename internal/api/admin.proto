@@ -181,6 +181,8 @@ message StartTrialRequest {
     int32 share_percent = 4;
     // 0 means the default of 60 minutes.
     int32 duration_minutes = 5;
+    // In percentage points. 0 means the default of 5, and 100 never ends the trial.
+    int32 max_error_increase = 6;
 }
 
 // Like BasicResponse: a rejected request has success false and an error.
@@ -212,6 +214,7 @@ message Trial {
     TrialSide trial = 15;
     // Unset while one side has no usable requests.
     TrialInterval error_rate_difference = 16;
+    int32 max_error_increase = 17;
 }
 
 message TrialSide {

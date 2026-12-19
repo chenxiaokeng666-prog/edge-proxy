@@ -10,6 +10,7 @@ import (
 	"github.com/ktrubilo9/edge-proxy/internal/api/adminpb"
 	"github.com/ktrubilo9/edge-proxy/internal/config"
 	"github.com/ktrubilo9/edge-proxy/internal/proxy/runtime"
+	"github.com/ktrubilo9/edge-proxy/internal/trial"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -53,6 +54,7 @@ func TestStartTrialRejections(t *testing.T) {
 		"backend does not exist in config":           func(r *adminpb.StartTrialRequest) { r.BackendIds = []string{"missing"} },
 		"trial share must be between":                func(r *adminpb.StartTrialRequest) { r.SharePercent = 51 },
 		"trial duration must be positive":            func(r *adminpb.StartTrialRequest) { r.DurationMinutes = -1 },
+		"trial error limit must be between":          func(r *adminpb.StartTrialRequest) { r.MaxErrorIncrease = 101 },
 		"trial backends are the same as the current": func(r *adminpb.StartTrialRequest) { r.BackendIds = []string{"v1"} },
 	} {
 		req := validStartTrial()
@@ -81,7 +83,7 @@ func TestTrialLifecycle(t *testing.T) {
 		t.Fatalf("start: response = %v, error = %v", started, err)
 	}
 	got := started.Trial
-	if got.DurationMinutes != defaultTrialMinutes || !got.Running || !got.CanKeep || got.EndReason != "" ||
+	if got.DurationMinutes != defaultTrialMinutes || got.MaxErrorIncrease != trial.DefaultMaxErrorIncrease || !got.Running || !got.CanKeep || got.EndReason != "" ||
 		!slices.Equal(got.CurrentBackendIds, []string{"v1"}) || !slices.Equal(got.BackendIds, []string{"v2"}) ||
 		got.ErrorRateDifference != nil || len(got.Trial.StatusClasses) != 5 || got.Trial.Errors == nil {
 		t.Errorf("started trial = %v", got)

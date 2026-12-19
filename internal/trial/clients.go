@@ -21,6 +21,8 @@ type spread struct {
 	// squaredSizes is the sum of the squared number of requests per group.
 	squaredSizes float64
 	groups       int // groups with at least one request
+	// failingGroups counts the groups with at least one error.
+	failingGroups int
 }
 
 func (s *recorder) spread() spread {
@@ -38,6 +40,9 @@ func (s *recorder) spread() spread {
 		result.residuals += difference * difference
 		result.squaredSizes += size * size
 		result.groups++
+		if g.errors > 0 {
+			result.failingGroups++
+		}
 	}
 	return result
 }
@@ -108,14 +113,5 @@ func quantile975(degreesOfFreedom int) float64 {
 	if df <= len(table) {
 		return table[df-1]
 	}
-	// Cornish-Fisher expansion, accurate to 0.001 from here on.
-	const z = normalQuantile975
-	v := float64(df)
-	z3 := z * z * z
-	z5 := z3 * z * z
-	z7 := z5 * z * z
-	g1 := (z3 + z) / 4
-	g2 := (5*z5 + 16*z3 + 3*z) / 96
-	g3 := (3*z7 + 19*z5 + 17*z3 - 15*z) / 384
-	return z + g1/v + g2/(v*v) + g3/(v*v*v)
+	return studentQuantile(normalQuantile975, df)
 }

@@ -49,6 +49,9 @@ const (
 	// ShareExceeded means that far more requests than intended took part, most
 	// likely because many users share one address.
 	ShareExceeded EndReason = "share_exceeded"
+	// TooManyErrors means that the trial failed far more often than the current
+	// backends, see Definition.MaxErrorIncrease.
+	TooManyErrors EndReason = "too_many_errors"
 	// ConfigChanged means that the two sides are no longer the ones compared.
 	ConfigChanged EndReason = "config_changed"
 )
@@ -63,8 +66,12 @@ type Definition struct {
 	TrialBackendIDs   []string
 
 	SharePercent int
-	StartedAt    time.Time // set by Start
-	Duration     time.Duration
+	// MaxErrorIncrease is how many percentage points the error rate of the trial
+	// may exceed that of the current side before the trial ends by itself. 0 means
+	// DefaultMaxErrorIncrease, and 100 never ends it.
+	MaxErrorIncrease int
+	StartedAt        time.Time // set by Start
+	Duration         time.Duration
 }
 
 // Run is a started trial. Its methods are safe for concurrent use.
@@ -89,6 +96,12 @@ func Start(d Definition, now time.Time) (*Run, error) {
 	}
 	if d.Duration <= 0 || d.Duration > MaxDuration {
 		return nil, fmt.Errorf("trial duration must be positive and at most %d days", MaxDuration/(24*time.Hour))
+	}
+	if d.MaxErrorIncrease == 0 {
+		d.MaxErrorIncrease = DefaultMaxErrorIncrease
+	}
+	if d.MaxErrorIncrease < 1 || d.MaxErrorIncrease > 100 {
+		return nil, errors.New("trial error limit must be between 1 and 100 percentage points")
 	}
 	if len(d.TrialBackendIDs) == 0 {
 		return nil, errors.New("trial must define backends")

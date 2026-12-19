@@ -24,11 +24,12 @@ func (s *AdminGRPCServer) StartTrial(_ context.Context, req *adminpb.StartTrialR
 		minutes = defaultTrialMinutes
 	}
 	run, err := s.Runtime.StartTrial(runtime.TrialRequest{
-		Domain:       req.Domain,
-		Path:         req.Path,
-		BackendIDs:   req.BackendIds,
-		SharePercent: int(req.SharePercent),
-		Duration:     time.Duration(minutes) * time.Minute,
+		Domain:           req.Domain,
+		Path:             req.Path,
+		BackendIDs:       req.BackendIds,
+		SharePercent:     int(req.SharePercent),
+		Duration:         time.Duration(minutes) * time.Minute,
+		MaxErrorIncrease: int(req.MaxErrorIncrease),
 	})
 	if err != nil {
 		return &adminpb.StartTrialResponse{Error: err.Error()}, nil
@@ -75,6 +76,7 @@ func trialToPB(run *trial.Run, now time.Time) *adminpb.Trial {
 		BackendIds:        run.TrialBackendIDs,
 		SharePercent:      int32(run.SharePercent),
 		DurationMinutes:   int32(run.Duration / time.Minute),
+		MaxErrorIncrease:  int32(run.MaxErrorIncrease),
 		StartedAt:         formatTime(run.StartedAt),
 		ExpiresAt:         formatTime(run.StartedAt.Add(run.Duration)),
 		Running:           end == nil,
