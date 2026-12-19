@@ -34,6 +34,12 @@ docker compose up -d --build reverse-proxy
 python3 scripts/e2e/health_check.py
 ```
 
+End-to-end test of trials (starts and removes its own stack, needs no `.env`):
+
+```bash
+python3 scripts/e2e/trials/run.py
+```
+
 Load balancer benchmark (method and options in `docs/benchmark.md`; its runner tests also run in CI):
 
 ```bash

@@ -48,7 +48,13 @@ func work(rounds int) {
 }
 
 func main() {
+	// A version that looks healthy but closes the connection on every request.
+	dropRequests := os.Getenv("DROP_REQUESTS") == "true"
+
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if dropRequests {
+			panic(http.ErrAbortHandler)
+		}
 		writeResponse(w, "%s\n", serverID)
 	})
 
