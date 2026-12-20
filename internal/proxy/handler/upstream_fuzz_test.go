@@ -104,5 +104,13 @@ func FuzzUpstreamURLStripPrefix(f *testing.F) {
 		if !strings.HasPrefix(got.EscapedPath(), "/") {
 			t.Fatalf("upstreamURL with StripPrefix returned path not starting with '/': %q", got.EscapedPath())
 		}
+		// An encoded slash (%2F / %2f) left after removing the prefix must remain escaped.
+		if strings.Contains(strings.ToLower(stripped), "%2f") {
+			strippedSlashes := strings.Count(stripped, "/")
+			baseSlashes := strings.Count(strings.TrimRight(target.EscapedPath(), "/"), "/")
+			if gotSlashes := strings.Count(got.EscapedPath(), "/"); gotSlashes > strippedSlashes+baseSlashes {
+				t.Fatalf("encoded slash turned into real slash after prefix removal: stripped=%q target=%q got=%q", stripped, target.EscapedPath(), got.EscapedPath())
+			}
+		}
 	})
 }
