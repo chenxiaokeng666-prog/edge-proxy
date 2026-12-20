@@ -2,7 +2,7 @@ package handler
 
 import "testing"
 
-func TestPathRouteMatchesRootAndLongestMatchPrecedence(t *testing.T) {
+func TestPathRouteMatches(t *testing.T) {
 	cases := []struct {
 		reqPath   string
 		routePath string
