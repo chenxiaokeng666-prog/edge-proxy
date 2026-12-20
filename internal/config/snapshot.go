@@ -16,12 +16,20 @@ type Snapshot struct {
 // for matching: lowercase, without a port, without the brackets of an IPv6
 // address and without the final dot of a fully qualified name.
 func NormalizeHost(host string) string {
-	if name, _, err := net.SplitHostPort(host); err == nil {
-		host = name
-	} else if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
-		host = host[1 : len(host)-1]
+	for {
+		next := host
+		if name, _, err := net.SplitHostPort(next); err == nil {
+			next = name
+		} else if strings.HasPrefix(next, "[") && strings.HasSuffix(next, "]") {
+			next = next[1 : len(next)-1]
+		}
+		next = strings.TrimRight(next, ".")
+		if next == host {
+			break
+		}
+		host = next
 	}
-	return strings.ToLower(strings.TrimSuffix(host, "."))
+	return strings.ToLower(host)
 }
 
 // VirtualHostForHost finds the virtual host serving a Host header. Routing and

@@ -81,3 +81,25 @@ func TestVirtualHostChangesAcceptEquivalentDomainsAndKeepTheOriginal(t *testing.
 		t.Errorf("remove: %v", err)
 	}
 }
+
+func TestNormalizeHostIdempotentEdgeCases(t *testing.T) {
+	inputs := []string{
+		"a.example..",
+		"a.example...",
+		"[[::1]]",
+		"[a.example.]:8080",
+		"[a.example..]:8080",
+		"[a:b]:80",
+		"...",
+	}
+	for _, host := range inputs {
+		once := NormalizeHost(host)
+		twice := NormalizeHost(once)
+		if once != twice {
+			t.Errorf("NormalizeHost(%q) not idempotent: once=%q twice=%q", host, once, twice)
+		}
+	}
+	if got := NormalizeHost("a.example.."); got != "a.example" {
+		t.Errorf("NormalizeHost(%q) = %q, want %q", "a.example..", got, "a.example")
+	}
+}
